@@ -1,1 +1,1 @@
-{"pkg/horizon-client_bg.wasm": "eac0cbd7fa15a622", "fs/boot.tar.gz": "8aaae2cacf96aaff", "pkg/horizon-client.js": "309356aaedde5f45", "main.js": "9f8135555e7e1cce", "worker.js": "ca0fc3b4c7aed1b7", "fs/manifest.txt": "729b102ea4fd81cb"}
+{"pkg/horizon-client_bg.wasm": "eac0cbd7fa15a622", "pkg/horizon-client_bg.wasm.gz": "b88d71ccd2634a4d", "fs/boot.tar.gz": "8aaae2cacf96aaff", "pkg/horizon-client.js": "309356aaedde5f45", "main.js": "5aae25c9cc3d0115", "worker.js": "ca0fc3b4c7aed1b7", "fs/manifest.txt": "729b102ea4fd81cb"}

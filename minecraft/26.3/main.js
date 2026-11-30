@@ -188,7 +188,8 @@ async function versioned() {
     // The workers load the same glue as the page (horizon-os's workers.rs).
     const glue = files["pkg/horizon-client.js"];
     globalThis.horizonWorkerScript = glue ? `worker.js?v=${files["worker.js"] ?? ""}&glue=${glue}` : "worker.js";
-    return { wasm: at("pkg/horizon-client_bg.wasm"), boot: at("fs/boot.tar.gz"), glue: `./${at("pkg/horizon-client.js")}`,
+    return { wasm: at("pkg/horizon-client_bg.wasm"), packed: at("pkg/horizon-client_bg.wasm.gz"),
+        boot: at("fs/boot.tar.gz"), glue: `./${at("pkg/horizon-client.js")}`,
         manifest: at("fs/manifest.txt") };
 }
 
@@ -349,6 +350,20 @@ function saveChanges(glue, root) {
     return saving;
 }
 
+// The module, downloaded compressed and unpacked here: gzip takes it from 57 to 20 MB, which is the
+// first visit's largest wait on a slow connection. A host without the packed file (or a browser
+// without DecompressionStream) gets the wasm itself, as before.
+async function wasmBytes(packed, raw) {
+    try {
+        const stream = await download(packed, "Downloading the game");
+        if (typeof DecompressionStream !== "function") throw new Error("no DecompressionStream");
+        return await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    } catch (e) {
+        console.warn(`Horizon: the packed module was not usable (${e}); downloading it uncompressed`);
+        return await new Response(await download(raw, "Downloading the game")).arrayBuffer();
+    }
+}
+
 // The game's glue, its module and the resources, from the server.
 async function served() {
     await cacheWorker();
@@ -362,15 +377,17 @@ async function served() {
     const started = performance.now();
     const tar = download(files.boot, "Downloading resources")
         .then((gz) => new Response(gz.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    const wasm = wasmBytes(files.packed, files.wasm);
     const manifest = fetch(files.manifest).then((r) => r.text());
     // A failure while the module loads leaves these unread: not unhandled.
     tar.catch(() => {});
+    wasm.catch(() => {});
     manifest.catch(() => {});
     const glue = await import(files.glue);
     console.log(`Horizon: module loaded in ${Math.round(performance.now() - started)} ms`);
     globalThis.horizon = glue; // horizon.horizon_status() and the like, from the console
     // Runs the game's main, which only registers the game to start.
-    await glue.default({ module_or_path: files.wasm });
+    await glue.default({ module_or_path: await wasm });
     console.log(`Horizon: wasm ready in ${Math.round(performance.now() - started)} ms`);
     const resources = new Uint8Array(await tar);
     console.log(`Horizon: resources unpacked in ${Math.round(performance.now() - started)} ms`);
