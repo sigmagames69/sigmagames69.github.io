@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizon</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body > canvas { display: block; width: 100vw !important; height: 100vh !important; outline: none; }
+  #status {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #ddd; font: 16px/1.5 system-ui, sans-serif; text-align: center; padding: 16px;
+    pointer-events: none; white-space: pre-line;
+  }
+  #status:empty { display: none; }
+  #notice {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; gap: 10px;
+    align-items: flex-start; padding: 8px 12px; background: rgba(90, 45, 12, .95);
+    color: #ffe8d6; font: 13px/1.45 system-ui, sans-serif; pointer-events: none;
+  }
+  #notice[hidden] { display: none; }
+  #notice a, #notice button { pointer-events: auto; }
+  #notice a { color: #ffd7a8; }
+  #notice button {
+    margin-left: auto; flex: none; border: 1px solid #ffe8d6; border-radius: 4px;
+    background: none; color: inherit; font: inherit; padding: 0 8px; cursor: pointer;
+  }
+  /* A keyboard with no function row (a Chromebook's) still needs F3. */
+  #f3 {
+    position: fixed; right: 8px; bottom: 8px; z-index: 2; opacity: .5; cursor: pointer;
+    border: 1px solid #8a8a8a; border-radius: 4px; padding: 1px 7px;
+    background: rgba(0, 0, 0, .5); color: #ddd; font: 11px system-ui, sans-serif;
+  }
+  #f3:hover { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="notice" hidden></div>
+<button id="f3" title="Debug overlay (F3)">F3</button>
+<div id="status">Starting…</div>
+<script type="module">
+// main.js by its content hash (build.json): a cache that kept an older one
+// would pair it with this build's game.
+const files = await fetch("build.json", { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+await import(files["main.js"] ? `./main.js?v=${files["main.js"]}` : "./main.js");
+</script>
+</body>
+</html>
