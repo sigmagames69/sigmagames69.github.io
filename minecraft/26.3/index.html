@@ -32,12 +32,71 @@
     background: rgba(0, 0, 0, .5); color: #ddd; font: 11px system-ui, sans-serif;
   }
   #f3:hover { opacity: 1; }
+  /* The test page's way into its own server: test-server.json turns it on. */
+  #join {
+    position: fixed; left: 8px; bottom: 8px; z-index: 2; opacity: .55;
+    border: 1px solid #8a8a8a; border-radius: 4px; padding: 1px 7px;
+    background: rgba(0, 0, 0, .5); color: #ddd; font: 11px system-ui, sans-serif;
+    text-decoration: none;
+  }
+  #join:hover { opacity: 1; }
+  #join[hidden] { display: none; }
+  /* The test page's approved X-ray pack, when the build serves one. */
+  #pack {
+    position: fixed; left: 8px; bottom: 30px; z-index: 2; opacity: .55;
+    border: 1px solid #8a8a8a; border-radius: 4px; padding: 1px 7px;
+    background: rgba(0, 0, 0, .5); color: #ddd; font: 11px system-ui, sans-serif;
+    text-decoration: none;
+  }
+  #pack:hover { opacity: 1; }
+  #pack[hidden] { display: none; }
 </style>
 </head>
 <body>
 <div id="notice" hidden></div>
 <button id="f3" title="Debug overlay (F3)">F3</button>
+<a id="join" href="#" hidden></a>
+<a id="pack" href="xray-pack.zip" download hidden>Download working X-ray pack</a>
+<script>
+fetch("xray-pack.zip", { method: "HEAD", cache: "no-store" })
+  .then((r) => { if (r.ok) document.getElementById("pack").hidden = false; })
+  .catch(() => {});
+// A test page serves test-server.json naming a server (the release does not):
+// this starts the game connected to it, for testing this build's features.
+fetch("test-server.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((cfg) => {
+  if (!cfg || !cfg.address) return;
+  const join = document.getElementById("join");
+  join.href = `/?args=${encodeURIComponent("--server " + cfg.address)}`;
+  join.textContent = `Join test server (${cfg.address})`;
+  join.title = `Start this client connected to ${cfg.address}`;
+  join.hidden = false;
+}).catch(() => {});
+</script>
 <div id="status">Starting…</div>
+<script>
+// A module that fails to load or run never reaches main.js's own handlers. Say so
+// over the page instead of leaving it black. Reload once: a refresh that raced the
+// service worker or a half-written cache recovers on the next load.
+setTimeout(() => {
+  if (window.__horizonMain) return;
+  const status = document.getElementById("status");
+  status.textContent = "Horizon did not finish loading.\n" +
+    "Check the browser console for the failed file, then reload this page.";
+  if (sessionStorage.getItem("horizon-boot-reload") === "1") return;
+  sessionStorage.setItem("horizon-boot-reload", "1");
+  let left = 8;
+  status.textContent += `\n\nReloading in ${left} s…`;
+  const timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(timer);
+      location.reload();
+    } else {
+      status.textContent = status.textContent.replace(/Reloading in \d+ s…$/, `Reloading in ${left} s…`);
+    }
+  }, 1000);
+}, 15000);
+</script>
 <script type="module">
 // main.js by its content hash (build.json): a cache that kept an older one
 // would pair it with this build's game.

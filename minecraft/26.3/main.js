@@ -4,6 +4,11 @@
 // keeps the large files for later visits.
 import "./audio.js"; // before the game's glue, which keeps the AudioContext it finds
 
+// The page's own boot marker, read by index.html's fallback: a module that never
+// runs cannot install its error handlers.
+window.__horizonMain = true;
+sessionStorage.removeItem("horizon-boot-reload");
+
 const ROOT = ".local/horizon-client/26.3";
 const status = document.getElementById("status");
 const notice = document.getElementById("notice");
@@ -156,6 +161,79 @@ function showFailure(message) {
     box.replaceChildren(title, detail, hint, close);
     document.body.append(box);
     console.error(`Horizon stopped: ${message}`);
+}
+
+// The game can block before its first frame (a lost device, a stuck storage write,
+// a join that never finishes) and leave the canvas black with no error. Say so,
+// and reload once: a fresh page recovers from most of them.
+let bootStarted = 0;
+let stalledDismissed = false;
+function showStalled(detail) {
+    if (stalledDismissed || document.getElementById("stalled")) return;
+    const box = document.createElement("div");
+    box.id = "stalled";
+    Object.assign(box.style, {
+        position: "fixed", inset: "0", zIndex: "9", padding: "24px", overflow: "auto",
+        background: "rgba(8,8,12,.94)", color: "#ddd", font: "14px/1.6 system-ui, sans-serif",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+        textAlign: "center", whiteSpace: "pre-wrap",
+    });
+    const title = document.createElement("div");
+    title.textContent = "Horizon is taking too long to draw.";
+    title.style.cssText = "font-size:20px;margin-bottom:10px;color:#fff";
+    const info = document.createElement("div");
+    info.textContent = detail;
+    info.style.cssText = "max-width:760px;color:#aaa";
+    const reload = document.createElement("button");
+    reload.textContent = "Reload";
+    reload.style.cssText = "margin-top:18px;padding:6px 16px";
+    reload.addEventListener("click", () => location.reload());
+    const dismiss = document.createElement("button");
+    dismiss.textContent = "Keep waiting";
+    dismiss.style.cssText = "margin:8px 0 0;padding:6px 16px";
+    dismiss.addEventListener("click", () => {
+        stalledDismissed = true;
+        box.remove();
+    });
+    box.replaceChildren(title, info, reload, dismiss);
+    document.body.append(box);
+    console.warn(`Horizon: no frame after ${detail}`);
+    // One automatic recovery per tab session; a second stall shows the buttons only.
+    if (sessionStorage.getItem("horizon-stalled") !== "1") {
+        sessionStorage.setItem("horizon-stalled", "1");
+        let left = 8;
+        info.textContent += `\n\nReloading in ${left} s…`;
+        const timer = setInterval(() => {
+            left -= 1;
+            if (left <= 0) {
+                clearInterval(timer);
+                location.reload();
+            } else {
+                info.textContent = info.textContent.replace(/Reloading in \d+ s…$/, `Reloading in ${left} s…`);
+            }
+        }, 1000);
+    }
+}
+
+function watchFirstFrame(glue) {
+    const timer = setInterval(() => {
+        if (!bootStarted || document.visibilityState !== "visible") return;
+        let frames = 0;
+        let status = "";
+        try {
+            status = glue.horizon_status ? glue.horizon_status() : "";
+            frames = JSON.parse(status).frames ?? 0;
+        } catch {}
+        if (frames > 0) {
+            sessionStorage.removeItem("horizon-stalled");
+            document.getElementById("stalled")?.remove();
+            clearInterval(timer);
+            return;
+        }
+        if (performance.now() - bootStarted > 20000) {
+            showStalled(`No frame 20 s after starting.\n${status || "the game has not reported its status yet"}`);
+        }
+    }, 2000);
 }
 
 // Only what ends the game: a wasm trap or an abort. Missing files and refused storage are handled
@@ -431,6 +509,8 @@ async function main() {
         const timer = setInterval(() => { if (debugOverlay()) clearInterval(timer); }, 500);
         setTimeout(() => clearInterval(timer), 60000);
     }
+    bootStarted = performance.now();
+    watchFirstFrame(glue);
     try {
         glue.horizon_start(args);
     } catch (e) {

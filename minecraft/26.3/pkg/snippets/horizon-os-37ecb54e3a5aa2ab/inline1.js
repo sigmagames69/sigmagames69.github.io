@@ -176,11 +176,26 @@ export function horizon_pick_file(kind, accept) {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = accept;
+    // Chrome only opens a chooser for an input in the document, and an input that is not
+    // referenced can be collected before its change event fires. Keep it until either event.
+    input.style.display = "none";
+    document.body.append(input);
+    const done = () => input.remove();
     input.onchange = async () => {
-        const file = input.files && input.files[0];
-        if (file) picked = [kind, new Uint8Array(await file.arrayBuffer()), file.name];
+        try {
+            const file = input.files && input.files[0];
+            if (file) picked = [kind, new Uint8Array(await file.arrayBuffer()), file.name];
+        } finally {
+            done();
+        }
     };
-    input.click();
+    input.addEventListener("cancel", done);
+    try {
+        input.click();
+    } catch (e) {
+        done();
+        throw e;
+    }
 }
 export function horizon_function_key_chords() {
     let asked = null;
