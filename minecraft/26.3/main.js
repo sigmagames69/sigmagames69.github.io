@@ -46,10 +46,11 @@ function softwareNotice() {
     notice.hidden = false;
 }
 
-// F3 opens the debug overlay (pass timings included), and a Chromebook's keyboard
-// has no function row: the corner chip, Ctrl+Shift+` and the address's ?debug=1 all
-// send the same key. The game's input listens on the canvas and on the window (a
-// real key reaches both through bubbling), so one event on the canvas is enough.
+// F3 opens the debug overlay (pass timings included). A keyboard with no
+// function row sends the same key with Ctrl+Shift+` (on ChromeOS, Search+Refresh
+// is F3), and the address's ?debug=1 turns it on at start. The game's input
+// listens on the canvas and on the window (a real key reaches both through
+// bubbling), so one event on the canvas is enough.
 function debugOverlay() {
     const canvas = document.querySelector("canvas");
     if (!canvas) return false;
@@ -61,16 +62,32 @@ function debugOverlay() {
     return true;
 }
 
-// pointerdown, not click: the button must not take focus from the game's keys.
-document.getElementById("f3")?.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    debugOverlay();
-});
 addEventListener("keydown", (event) => {
     if (event.ctrlKey && event.shiftKey && event.code === "Backquote") {
         event.preventDefault();
         debugOverlay();
     }
+});
+
+// Returning from the browser's file chooser can leave the page without an
+// animation frame: nudge the game's loop with a pointer event so the picked
+// pack is taken (and its list drawn) without another click from the player.
+function wakeGame() {
+    const canvas = document.querySelector("canvas");
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    try {
+        canvas.dispatchEvent(new PointerEvent("pointermove", {
+            bubbles: true,
+            clientX: r.left + r.width / 2,
+            clientY: r.top + r.height / 2,
+            pointerType: "mouse",
+        }));
+    } catch {}
+}
+addEventListener("focus", wakeGame);
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) wakeGame();
 });
 
 // Whether this browser can draw the game; says why not on the page.
@@ -121,7 +138,15 @@ async function cacheWorker() {
         console.warn(`Horizon: no service worker, files won't be kept for later visits: ${e}`);
         return;
     }
-    if (!window.crossOriginIsolated && active && !sessionStorage.getItem("horizon-isolating")) {
+    if (
+        !window.crossOriginIsolated &&
+        active &&
+        !sessionStorage.getItem("horizon-isolating") &&
+        !sessionStorage.getItem("horizon-isolate-reloads")
+    ) {
+        // One isolation reload per tab: a host that still can't isolate would
+        // otherwise reload the page every time it came back here.
+        sessionStorage.setItem("horizon-isolate-reloads", "1");
         sessionStorage.setItem("horizon-isolating", "1");
         location.reload();
         await new Promise(() => {});
@@ -168,6 +193,20 @@ function showFailure(message) {
 // and reload once: a fresh page recovers from most of them.
 let bootStarted = 0;
 let stalledDismissed = false;
+let stalledReload = 0;
+// The game started drawing while the warning was up: stop its reload and let
+// the warning be read for a moment instead of snatching it away at once.
+function recoverStalled() {
+    if (stalledReload) {
+        clearInterval(stalledReload);
+        stalledReload = 0;
+    }
+    const box = document.getElementById("stalled");
+    if (!box) return;
+    const info = document.getElementById("stalled-info");
+    if (info) info.textContent = "The game has started drawing. This message closes in a moment.";
+    setTimeout(() => box.remove(), 4000);
+}
 function showStalled(detail) {
     if (stalledDismissed || document.getElementById("stalled")) return;
     const box = document.createElement("div");
@@ -182,6 +221,7 @@ function showStalled(detail) {
     title.textContent = "Horizon is taking too long to draw.";
     title.style.cssText = "font-size:20px;margin-bottom:10px;color:#fff";
     const info = document.createElement("div");
+    info.id = "stalled-info";
     info.textContent = detail;
     info.style.cssText = "max-width:760px;color:#aaa";
     const reload = document.createElement("button");
@@ -193,20 +233,24 @@ function showStalled(detail) {
     dismiss.style.cssText = "margin:8px 0 0;padding:6px 16px";
     dismiss.addEventListener("click", () => {
         stalledDismissed = true;
+        if (stalledReload) clearInterval(stalledReload);
+        stalledReload = 0;
         box.remove();
     });
     box.replaceChildren(title, info, reload, dismiss);
     document.body.append(box);
     console.warn(`Horizon: no frame after ${detail}`);
-    // One automatic recovery per tab session; a second stall shows the buttons only.
-    if (sessionStorage.getItem("horizon-stalled") !== "1") {
-        sessionStorage.setItem("horizon-stalled", "1");
+    // One automatic recovery per tab, ever: a slow start that recovers just in
+    // time used to reload the page anyway, and the next slow start did it again.
+    if (sessionStorage.getItem("horizon-stalled-reloads") !== "1") {
+        sessionStorage.setItem("horizon-stalled-reloads", "1");
         let left = 8;
         info.textContent += `\n\nReloading in ${left} s…`;
-        const timer = setInterval(() => {
+        stalledReload = setInterval(() => {
             left -= 1;
             if (left <= 0) {
-                clearInterval(timer);
+                clearInterval(stalledReload);
+                stalledReload = 0;
                 location.reload();
             } else {
                 info.textContent = info.textContent.replace(/Reloading in \d+ s…$/, `Reloading in ${left} s…`);
@@ -225,9 +269,8 @@ function watchFirstFrame(glue) {
             frames = JSON.parse(status).frames ?? 0;
         } catch {}
         if (frames > 0) {
-            sessionStorage.removeItem("horizon-stalled");
-            document.getElementById("stalled")?.remove();
             clearInterval(timer);
+            recoverStalled();
             return;
         }
         if (performance.now() - bootStarted > 20000) {

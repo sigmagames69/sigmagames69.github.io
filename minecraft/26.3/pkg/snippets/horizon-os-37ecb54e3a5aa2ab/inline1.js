@@ -216,3 +216,38 @@ export function horizon_take_picked() {
 export function horizon_picked_kind() {
     return picked ? picked[0] : undefined;
 }
+// Files dropped on the page. winit's web backend has no DroppedFile event, so the
+// pack screen's "Drag and drop files into this window" needs its own handler.
+// Reading a File is async: the reads are chained so their order is kept, and
+// the game takes whatever has arrived by the next frame.
+let dropped = [];
+let dropReads = Promise.resolve();
+export function horizon_take_dropped() {
+    const out = dropped;
+    dropped = [];
+    return out;
+}
+function installDropTarget() {
+    if (typeof window === "undefined" || window.__horizonDropTarget) return;
+    window.__horizonDropTarget = true;
+    // Without preventDefault the browser opens the file instead of the game
+    // seeing it drop.
+    window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    });
+    window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const files = e.dataTransfer ? Array.from(e.dataTransfer.files) : [];
+        for (const file of files) {
+            dropReads = dropReads.then(async () => {
+                try {
+                    dropped.push([file.name, new Uint8Array(await file.arrayBuffer())]);
+                } catch (err) {
+                    horizon_console(2, "Horizon: could not read the dropped file: " + err);
+                }
+            });
+        }
+    });
+}
+installDropTarget();
