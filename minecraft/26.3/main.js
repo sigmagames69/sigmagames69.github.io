@@ -18,6 +18,10 @@ const boot = window.horizonBoot;
 // A reason the game can't run, on the boot screen (or the plain line, if the
 // page has no boot screen).
 const failBoot = (text) => (boot ? boot.fail(text) : (status.textContent = text));
+// The boot screen's line for a stage: 1 downloading, 2 unpacking, 3 installing.
+// The screen keeps it moving forward and writes only a new line, so the two
+// downloads reporting chunk by chunk cannot make it strobe.
+const say = (text, phase) => (boot ? boot.say(text, phase) : (status.textContent = text));
 
 // The browser's WebGPU adapter, which is what the game will draw with. Browsers
 // hide the GPU's name, but they say when the adapter is a fallback: one that
@@ -343,7 +347,7 @@ async function download(url, label) {
                     done += load.received;
                     size += load.total;
                 }
-                status.textContent = `${label}\u2026`;
+                say("Downloading the game\u2026", 1);
                 boot?.progress(size ? done / size : 0);
             }
             controller.enqueue(chunk);
@@ -501,7 +505,7 @@ async function wasmBytes(packed, raw) {
     try {
         const stream = await download(packed, "Downloading the game");
         if (typeof DecompressionStream !== "function") throw new Error("no DecompressionStream");
-        status.textContent = "Unpacking the game\u2026";
+        say("Unpacking\u2026", 2);
         return await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     } catch (e) {
         console.warn(`Horizon: the packed module was not usable (${e}); downloading it uncompressed`);
@@ -522,7 +526,7 @@ async function served() {
     const started = performance.now();
     const tar = download(files.boot, "Downloading resources")
         .then((gz) => {
-            status.textContent = "Unpacking resources\u2026";
+            say("Unpacking\u2026", 2);
             return new Response(gz.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
         });
     const wasm = wasmBytes(files.packed, files.wasm);
@@ -545,7 +549,7 @@ async function served() {
 async function main() {
     if (!(await webgpu())) return;
     const { glue, tar, manifest, base } = await served();
-    status.textContent = "Installing resources…";
+    say("Installing resources…", 3);
     const t0 = performance.now();
     const installed = glue.horizon_install_tar(ROOT, tar);
     glue.horizon_install_manifest(ROOT, base, manifest);
@@ -563,7 +567,7 @@ async function main() {
         addEventListener("pagehide", () => saveChanges(glue, root));
     }
 
-    status.textContent = "Loading resources…";
+    say("Loading resources…", 3);
     // Let the status paint before the game blocks the page while it loads.
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     status.textContent = "";
@@ -601,6 +605,5 @@ main().catch((e) => {
         "chrome://flags/#unsafely-treat-insecure-origin-as-secure (add it there, then restart)." :
         "\n\nThe page isn't cross-origin isolated: its server must send " +
         "Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp.";
-    status.textContent = `Horizon could not start:\n${e}${isolation}`;
-    boot?.fail(status.textContent);
+    failBoot(`Horizon could not start:\n${e}${isolation}`);
 });

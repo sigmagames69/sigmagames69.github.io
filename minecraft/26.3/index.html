@@ -75,29 +75,37 @@
   <div class="version">26.3 &middot; web</div>
 </div>
 <script>
-// The boot screen's own controls, used by main.js: the bar follows the one
-// large download that reports its size, and the screen goes away once the game
-// has started. It stays in the page (hidden) so a later failure can use it.
+// The boot screen's own controls, used by main.js: one bar over the downloads
+// that report their size, a line for the stage they are in, and the fade out
+// once the game has started. It stays in the page (hidden) so a later failure
+// can use it.
 window.horizonBoot = (() => {
   const boot = document.getElementById("boot");
   const fill = document.getElementById("boot-fill");
   const status = document.getElementById("status");
   let at = 0;
+  // The line's stage: starting, downloading, unpacking, installing, failed.
+  // It only ever moves forward, and it is written only when it changes, so the
+  // two downloads reporting at once cannot make it strobe or step back.
+  let phase = 0;
   return {
-    // A fraction of the download, 0 to 1. Only forward: two files download at
-    // once and the larger one starts first.
+    // The bar's fraction, 0 to 1, over everything downloading. Only forward:
+    // a later, smaller report (a retried file) cannot empty it.
     progress(fraction) {
       if (!Number.isFinite(fraction)) return;
       at = Math.max(at, Math.min(1, fraction));
       fill.style.width = `${(at * 100).toFixed(1)}%`;
     },
-    // The line under the bar. A message without a fraction leaves the bar as
-    // it was, with its sheen still moving: "working", not "stuck".
-    say(text) {
-      status.textContent = text;
+    // The line under the bar, for a stage at or after the current one.
+    say(text, next = phase) {
+      if (next < phase) return;
+      phase = next;
+      if (status.textContent !== text) status.textContent = text;
     },
-    // The game never starts: the message, with the bar red and still.
+    // The game never starts: the message, with the bar red and still, and the
+    // line finally fixed (no later download message can replace it).
     fail(text) {
+      phase = 9;
       boot.style.display = "";
       boot.classList.remove("gone");
       boot.classList.add("error");
@@ -116,8 +124,10 @@ window.horizonBoot = (() => {
 setTimeout(() => {
   if (window.__horizonMain) return;
   const status = document.getElementById("status");
-  status.textContent = "Horizon did not finish loading.\n" +
+  const message = "Horizon did not finish loading.\n" +
     "Check the browser console for the failed file, then reload this page.";
+  if (window.horizonBoot) window.horizonBoot.fail(message);
+  else status.textContent = message;
   if (sessionStorage.getItem("horizon-boot-reload") === "1") return;
   sessionStorage.setItem("horizon-boot-reload", "1");
   let left = 8;
