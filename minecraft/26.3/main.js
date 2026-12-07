@@ -501,6 +501,7 @@ async function wasmBytes(packed, raw) {
     try {
         const stream = await download(packed, "Downloading the game");
         if (typeof DecompressionStream !== "function") throw new Error("no DecompressionStream");
+        status.textContent = "Unpacking the game\u2026";
         return await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     } catch (e) {
         console.warn(`Horizon: the packed module was not usable (${e}); downloading it uncompressed`);
@@ -520,7 +521,10 @@ async function served() {
     // compiles (a first visit waited for one, then the other).
     const started = performance.now();
     const tar = download(files.boot, "Downloading resources")
-        .then((gz) => new Response(gz.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+        .then((gz) => {
+            status.textContent = "Unpacking resources\u2026";
+            return new Response(gz.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+        });
     const wasm = wasmBytes(files.packed, files.wasm);
     const manifest = fetch(files.manifest).then((r) => r.text());
     // A failure while the module loads leaves these unread: not unhandled.
