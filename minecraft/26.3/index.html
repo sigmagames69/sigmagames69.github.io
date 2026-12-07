@@ -14,7 +14,7 @@
      frame of the world. */
   #boot {
     position: fixed; inset: 0; z-index: 3;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; align-items: flex-start; justify-content: center;
     padding: 24px;
     background: #070a0f;
     color: #e9eef5;
@@ -23,7 +23,9 @@
     transition: opacity .45s ease;
   }
   #boot.gone { opacity: 0; }
-  #boot .panel { width: min(520px, 100%); }
+  /* Above the middle and pinned there: the log grows downward as stages finish,
+     and a block that re-centred around it would walk up the screen. */
+  #boot .panel { width: min(520px, 100%); margin-top: clamp(0px, 20vh, 180px); }
 
   #boot .head {
     display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
@@ -67,6 +69,11 @@
     animation: sweep 1.9s cubic-bezier(.45, 0, .55, 1) infinite;
   }
   #boot.shared .sheen { display: none; }
+  /* The downloads are over: the bar's fraction was about them. It keeps its
+     length with the light running over it, and the number goes, so the
+     unpacking and installing are not a bar stuck at 100%. */
+  #boot.working .sheen { display: block; }
+  #boot.working .pct { opacity: 0; }
   @keyframes sweep { from { left: -40%; } to { left: 100%; } }
 
   #boot .log {
@@ -94,7 +101,7 @@
   /* The message is the whole screen's business now: no bar under it, and no
      percentage, which a failed load has nothing to say about. */
   #boot.error .track { display: none; }
-  #boot.error .sheen, #boot.error .pct { display: none; }
+  #boot.error .pct { display: none; }
   #boot.error #status { color: #e0a2a2; }
   #boot.error .log .tick { color: #6b3f3f; }
 
@@ -191,11 +198,12 @@ window.horizonBoot = (() => {
     // The line under the bar, for a stage at or after the current one.
     say(text, next = phase) {
       if (next < phase) return;
+      phase = next;
+      if (next >= 2) boot.classList.add("working");
       if (line === text) return;
       if (line !== null) done(line, seconds(since));
       line = text;
       since = performance.now();
-      phase = next;
       status.textContent = text;
     },
     // The game never starts: the message, with the bar red and still, and the
