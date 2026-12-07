@@ -7,112 +7,234 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body > canvas { display: block; width: 100vw !important; height: 100vh !important; outline: none; }
-  /* The boot screen: text only, set like a quiet build log. A wordmark and the
-     version over one hairline, the stage running and the bar under it, then the
-     stages already done and how long they took. No pictures: the colours, the
-     spacing and the type carry it. It sits over the canvas until the first
-     frame of the world. */
+
+  /* The boot screen is the game's first screen, so it is a place, not a dialog.
+     A blocky pre-dawn landscape fills it: stars, drifting clouds, one low sun,
+     and three ridges of hills in front of it. Loading is the dawn coming up —
+     the bar's fraction is the same number as the sunlight, the sun's height and
+     the fading stars, so the screen gets lighter as the files arrive.
+     The wordmark is drawn from block letters rather than set in a system font,
+     and the HUD at the bottom left is a rail of chunks, not a rounded progress
+     pill. No outside images and no webfonts: the whole screen is this file. */
+  @property --dawn {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
   #boot {
-    position: fixed; inset: 0; z-index: 3;
-    display: flex; align-items: flex-start; justify-content: center;
-    padding: 24px;
-    background: #070a0f;
+    --dawn: 0.12;
+    position: fixed; inset: 0; z-index: 3; overflow: hidden;
+    background: #05070c;
     color: #e9eef5;
     font: 400 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     pointer-events: none;
-    transition: opacity .45s ease;
+    transition: opacity .5s ease, --dawn 1s cubic-bezier(.3, .7, .4, 1);
   }
   #boot.gone { opacity: 0; }
-  /* Above the middle and pinned there: the log grows downward as stages finish,
-     and a block that re-centred around it would walk up the screen. */
-  #boot .panel { width: min(520px, 100%); margin-top: clamp(0px, 20vh, 180px); }
 
-  #boot .head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  #boot .scene { position: absolute; inset: 0; transition: filter .7s ease; }
+  #boot .art { display: block; width: 100%; height: 100%; }
+
+  #boot .dawn { opacity: calc(var(--dawn) * .95); mix-blend-mode: screen; }
+  #boot .haze { opacity: calc(.2 + var(--dawn) * .65); mix-blend-mode: screen; }
+  #boot .stars { opacity: calc(1 - var(--dawn) * 1.12); }
+  #boot .stars > g { animation: twinkle 7.5s ease-in-out infinite; }
+  #boot .stars > g:nth-child(2) { animation-duration: 10.5s; animation-delay: -3.2s; }
+  #boot .stars > g:nth-child(3) { animation-duration: 13s; animation-delay: -6.5s; }
+  @keyframes twinkle { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+
+  #boot .sun { transform: translateY(calc((1 - var(--dawn)) * 28px)); }
+  #boot .sun .glow { opacity: calc(.35 + var(--dawn) * .5); }
+  #boot .sun .halo { opacity: calc(.4 + var(--dawn) * .5); }
+
+  /* The ridges are silhouettes, so the only light on them is the sun catching
+     their top edges: one hairline per ridge, warmed by the same fraction. */
+  #boot .rim { fill: none; stroke: #ffbe86; stroke-width: 1.3; opacity: calc(var(--dawn) * .5); }
+  #boot .rim.mid { stroke-width: 1.1; opacity: calc(var(--dawn) * .38); }
+  #boot .rim.near { stroke-width: 1; opacity: calc(var(--dawn) * .32); }
+  #boot .grit { opacity: .07; }
+
+  #boot .clouds g.cloud { animation: drift 150s ease-in-out infinite alternate; }
+  #boot .clouds g.cloud.b { animation-duration: 210s; animation-direction: alternate-reverse; }
+  #boot .clouds g.cloud.c { animation-duration: 260s; animation-delay: -40s; }
+  #boot .clouds g.cloud.d { animation-duration: 185s; animation-direction: alternate-reverse; animation-delay: -20s; }
+  @keyframes drift { from { transform: translateX(-24px); } to { transform: translateX(24px); } }
+
+  #boot .birds { animation: glide 34s ease-in-out infinite alternate; }
+  @keyframes glide { from { transform: translate(-10px, 2px); } to { transform: translate(14px, -3px); } }
+
+  #boot .cabin .window { filter: drop-shadow(0 0 5px rgba(255, 182, 104, .9)); }
+  /* A few fireflies by the cabin: the one sign that the world is alive before
+     the game paints a frame of it. */
+  #boot .fireflies circle { filter: drop-shadow(0 0 4px rgba(255, 190, 110, .9)); animation: hover 9s ease-in-out infinite alternate; }
+  #boot .fireflies circle:nth-child(2) { animation-duration: 12s; animation-delay: -3s; }
+  #boot .fireflies circle:nth-child(3) { animation-duration: 14s; animation-delay: -7s; }
+  #boot .fireflies circle:nth-child(4) { animation-duration: 10.5s; animation-delay: -5s; }
+  @keyframes hover {
+    from { transform: translate(0, 2px); opacity: .35; }
+    to { transform: translate(7px, -11px); opacity: .95; }
   }
-  #boot .mark {
-    font-size: clamp(15px, 3.4vw, 17px); font-weight: 680; letter-spacing: .38em;
-    text-indent: .38em; color: #f3f7fb;
+  #boot .wordmark .mark-sun { filter: drop-shadow(0 0 5px rgba(255, 190, 120, .95)); }
+
+  /* Grain and vignette: the flat colour fields a vector scene starts with are
+     what make a screen read as clip art. These two sit over the whole picture. */
+  #boot .grain {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: .05; mix-blend-mode: overlay;
   }
-  #boot .meta {
-    font: 500 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    letter-spacing: .2em; text-transform: uppercase; color: #5b6a7f; white-space: nowrap;
+  #boot .vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(122% 96% at 52% 58%, transparent 46%, rgba(2, 4, 8, .42) 100%);
+  }
+  #boot .scrim {
+    position: absolute; inset: auto 0 0; height: 46%; pointer-events: none;
+    background: linear-gradient(to top, rgba(4, 6, 11, .86), rgba(4, 6, 11, .34) 52%, transparent);
   }
 
-  #boot .rule { height: 1px; margin: 15px 0 20px; background: #1a222d; }
-
-  #boot .stage {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
-    font: 400 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Four corner ticks, like a game's debug frame. They are the cheapest way to
+     make a full-bleed picture feel composed rather than pasted on. */
+  #boot .frame { position: absolute; inset: clamp(14px, 2.2vw, 26px); pointer-events: none; }
+  #boot .frame i {
+    position: absolute; width: 15px; height: 15px;
+    border: 0 solid rgba(226, 236, 248, .22);
   }
-  #boot #status { color: #c6d0dd; white-space: pre-line; }
+  #boot .frame .tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+  #boot .frame .tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+  #boot .frame .bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+  #boot .frame .br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+
+  #boot .ui {
+    position: absolute; inset: 0; box-sizing: border-box;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: clamp(20px, 3.4vw, 46px);
+    padding-bottom: max(clamp(20px, 3.4vw, 46px), env(safe-area-inset-bottom));
+    animation: ui-in .9s cubic-bezier(.2, .7, .3, 1) both;
+  }
+  @keyframes ui-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+
+  #boot .brand { display: flex; align-items: flex-end; gap: clamp(10px, 1.5vw, 18px); }
+  #boot .wordmark { display: block; width: clamp(174px, 21vw, 244px); height: auto; }
+  #boot .brand .sub {
+    display: flex; flex-direction: column; gap: 5px; margin-bottom: 3px;
+    padding-left: clamp(10px, 1.3vw, 16px);
+    border-left: 1px solid rgba(202, 216, 234, .18);
+    font: 500 9px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .22em; text-transform: uppercase; color: #9fb0c6; white-space: nowrap;
+  }
+  #boot .brand .sub .dim { color: #7a8a9e; }
+
+  #boot .load {
+    width: min(720px, 100%);
+    animation: load-in 1s cubic-bezier(.2, .7, .3, 1) .14s both;
+  }
+  @keyframes load-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  #boot .topline { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  #boot .phase {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 500 9.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .26em; text-transform: uppercase; color: #d2a978;
+  }
+  #boot .phase::before {
+    content: ""; width: 6px; height: 6px; flex: none;
+    background: #e8b476; box-shadow: 0 0 9px rgba(232, 180, 118, .8);
+  }
   #boot .pct {
-    flex: none; font-size: 12px; color: #74d3a3; font-variant-numeric: tabular-nums;
+    flex: none; font: 400 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .12em; color: #eccfa4; font-variant-numeric: tabular-nums;
     opacity: 0; transition: opacity .3s ease;
   }
   #boot.shared .pct { opacity: 1; }
-
-  #boot .track {
-    position: relative; height: 3px; margin: 12px 0 0; border-radius: 2px;
-    background: #141a23; overflow: hidden;
-  }
-  #boot .fill {
-    position: absolute; top: 0; bottom: 0; left: 0; width: 0;
-    background: linear-gradient(90deg, #2f7f5c, #74d3a3);
-    transition: width .3s ease;
-  }
-  /* Before the first number arrives there is nothing to measure: a short light
-     runs the track instead of a bar sitting at zero. */
-  #boot .sheen {
-    position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
-    background: linear-gradient(90deg, transparent, rgba(139, 209, 178, .3), transparent);
-    animation: sweep 1.9s cubic-bezier(.45, 0, .55, 1) infinite;
-  }
-  #boot.shared .sheen { display: none; }
-  /* The downloads are over: the bar's fraction was about them. It keeps its
-     length with the light running over it, and the number goes, so the
-     unpacking and installing are not a bar stuck at 100%. */
-  #boot.working .sheen { display: block; }
   #boot.working .pct { opacity: 0; }
-  @keyframes sweep { from { left: -40%; } to { left: 100%; } }
+
+  #boot #status {
+    margin-top: 8px; max-width: 62ch; text-wrap: pretty;
+    font: 500 clamp(15px, 1.55vw, 18px)/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: -.005em; color: #eef3f9;
+    white-space: pre-line; text-shadow: 0 1px 14px rgba(0, 0, 0, .5);
+    overflow-wrap: anywhere; word-break: break-word;
+    max-height: 42vh; overflow: hidden;
+  }
+
+  /* The bar is a row of 22 px chunks with 3 px of night between them, so a
+     partly filled one reads as terrain claimed, not a stretchy plastic pill. */
+  #boot .bar { --chunk: 25px; position: relative; height: 12px; margin-top: 16px; }
+  #boot .bar .track,
+  #boot .bar .fill,
+  #boot .bar .sweep {
+    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--chunk) - 3px), transparent calc(var(--chunk) - 3px) var(--chunk));
+    mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--chunk) - 3px), transparent calc(var(--chunk) - 3px) var(--chunk));
+  }
+  #boot .bar .track {
+    position: absolute; inset: 0;
+    background: rgba(233, 240, 250, .10);
+  }
+  #boot .bar .fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+    background: linear-gradient(90deg, #cf9557, #f4c98d 82%, #fff0cd);
+    transition: width .5s cubic-bezier(.25, .6, .3, 1);
+  }
+  #boot .bar .sweep {
+    position: absolute; top: 0; bottom: 0; left: -28%; width: 26%; display: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 241, 212, .52), transparent);
+    animation: sweep 2.4s cubic-bezier(.5, 0, .5, 1) infinite;
+  }
+  #boot:not(.shared) .bar .sweep, #boot.working .bar .sweep { display: block; }
+  @keyframes sweep { from { left: -28%; } to { left: 100%; } }
+  /* The leading block's light, standing a little proud of the track. */
+  #boot .bar .head {
+    position: absolute; top: -4px; bottom: -4px; left: 0; width: 2px;
+    background: #fff3d6; box-shadow: 0 0 10px 1px rgba(255, 203, 138, .8);
+    opacity: 0; transition: left .5s cubic-bezier(.25, .6, .3, 1), opacity .3s ease;
+  }
+  #boot.shared .bar .head { opacity: 1; }
+  #boot.working .bar .head { opacity: 0; }
 
   #boot .log {
-    list-style: none; margin: 18px 0 0; padding: 0;
-    font: 400 12px/1.95 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    list-style: none; margin: 16px 0 0; padding: 0;
+    font: 400 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   #boot .log li {
-    display: flex; align-items: baseline; gap: 10px; color: #6c7889;
-    animation: enter .3s ease both;
+    display: flex; align-items: baseline; gap: 10px; color: #73869b;
+    animation: enter .32s ease both;
   }
+  #boot .log li + li { margin-top: 3px; }
   @keyframes enter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
-  #boot .log .tick { flex: none; color: #3f7d60; }
+  #boot .log .tick { flex: none; color: #6fae8b; font-size: 10px; }
   #boot .log .what { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #boot .log .took { flex: none; color: #394453; font-variant-numeric: tabular-nums; }
+  #boot .log .took { flex: none; color: #6b7c90; font-variant-numeric: tabular-nums; }
 
   #boot .foot {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-    margin-top: 22px;
-    font: 400 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    letter-spacing: .16em; text-transform: uppercase; color: #2f3a48;
+    display: flex; align-items: baseline; gap: 14px; margin-top: 18px;
+    font: 400 9.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .18em; text-transform: uppercase; color: #6f7f93;
   }
-  #boot .foot .hint { text-align: right; }
+  #boot .foot .clock { color: #7b8ca0; letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+  #boot .foot .hint { margin-left: auto; text-align: right; }
 
-  #boot.error .rule { background: #331e1e; }
-  /* The message is the whole screen's business now: no bar under it, and no
-     percentage, which a failed load has nothing to say about. */
-  #boot.error .track { display: none; }
+  #boot.error .scene { filter: saturate(.35) brightness(.55); }
+  #boot.error .bar { display: none; }
   #boot.error .pct { display: none; }
-  #boot.error #status { color: #e0a2a2; }
-  #boot.error .log .tick { color: #6b3f3f; }
+  #boot.error .phase { color: #d98a8a; }
+  #boot.error .phase::before { background: #c96a6a; box-shadow: 0 0 9px rgba(201, 106, 106, .7); }
+  #boot.error #status { color: #efb1b1; max-height: 56vh; overflow-y: auto; pointer-events: auto; overscroll-behavior: contain; }
+  #boot.error .log .tick { color: #7d4b4b; }
 
-  @media (max-width: 430px) {
-    #boot .meta .platform, #boot .foot .hint { display: none; }
+  @media (max-width: 560px) {
+    #boot .brand .sub, #boot .foot .hint { display: none; }
+    #boot .log li:nth-last-child(n+3) { display: none; }
+    #boot .bar { --chunk: 19px; height: 10px; }
+    #boot #status { max-width: 100%; }
   }
   @media (prefers-reduced-motion: reduce) {
-    #boot, #boot .fill, #boot .pct { transition: none; }
-    #boot .sheen { display: none !important; }
-    #boot .log li { animation: none; }
+    #boot, #boot .bar .fill, #boot .bar .head, #boot .pct { transition: none; }
+    #boot .stars > g, #boot .clouds g.cloud, #boot .birds, #boot .fireflies circle { animation: none; }
+    #boot .bar .sweep { display: none !important; }
+    #boot .ui, #boot .load, #boot .log li { animation: none; }
   }
+
   #notice {
     position: fixed; top: 0; left: 0; right: 0; z-index: 4; display: flex; gap: 10px;
     align-items: flex-start; padding: 8px 12px; background: rgba(90, 45, 12, .95);
@@ -130,22 +252,178 @@
 <body>
 <div id="notice" hidden></div>
 <div id="boot">
-  <div class="panel">
-    <div class="head">
-      <div class="mark">HORIZON</div>
-      <div class="meta">Minecraft 26.3<span class="platform"> · web</span></div>
-    </div>
-    <div class="rule"></div>
-    <div class="stage">
-      <div id="status">Starting…</div>
-      <div class="pct" id="boot-pct"></div>
-    </div>
-    <div class="track"><div class="fill" id="boot-fill"></div><div class="sheen"></div></div>
-    <ol class="log" id="boot-log"></ol>
-    <div class="foot">
-      <div>26.3 · web</div>
-      <div class="hint">First load takes a minute</div>
-    </div>
+  <div class="scene" aria-hidden="true">
+    <svg class="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#060a14"/>
+          <stop offset=".28" stop-color="#0b1322"/>
+          <stop offset=".52" stop-color="#17213a"/>
+          <stop offset=".70" stop-color="#2f2c4a"/>
+          <stop offset=".82" stop-color="#5a3b4f"/>
+          <stop offset=".91" stop-color="#925444"/>
+          <stop offset="1" stop-color="#c17649"/>
+        </linearGradient>
+        <linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1">
+          <stop offset=".42" stop-color="#ff9d58" stop-opacity="0"/>
+          <stop offset=".60" stop-color="#ff9d58" stop-opacity=".26"/>
+          <stop offset=".74" stop-color="#ffb877" stop-opacity=".52"/>
+          <stop offset=".86" stop-color="#ffd9a6" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#fff0d2" stop-opacity=".7"/>
+        </linearGradient>
+        <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffb877" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#ffc58c" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#ffb877" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="sunGlow">
+          <stop offset="0" stop-color="#ffe9c0" stop-opacity=".95"/>
+          <stop offset=".3" stop-color="#ffc587" stop-opacity=".55"/>
+          <stop offset=".62" stop-color="#ff9f63" stop-opacity=".17"/>
+          <stop offset="1" stop-color="#ff9f63" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="sunHalo">
+          <stop offset="0" stop-color="#fff4d6" stop-opacity=".8"/>
+          <stop offset=".55" stop-color="#ffd9a0" stop-opacity=".28"/>
+          <stop offset="1" stop-color="#ffbf7c" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="sunFace" cx=".5" cy=".4" r=".65">
+          <stop offset="0" stop-color="#fffdf4"/>
+          <stop offset=".5" stop-color="#fff1d2"/>
+          <stop offset="1" stop-color="#ffd9a0"/>
+        </radialGradient>
+        <pattern id="dither" width="16" height="16" patternUnits="userSpaceOnUse">
+          <rect width="4" height="4" fill="#cfe0ff"/>
+          <rect x="8" y="8" width="4" height="4" fill="#cfe0ff"/>
+        </pattern>
+        <!-- Each ridge is written once. The rim is the same outline stroked, with
+             a 1 px inset clip so the stroke does not run down the screen edges. -->
+        <path id="ridge-far" d="M0 900 V604 H70 V590 H110 V604 H170 V618 H230 V606 H270 V582 H310 V568 H350 V582 H400 V598 H470 V610 H530 V596 H570 V568 H610 V552 H660 V568 H710 V584 H770 V598 H830 V612 H900 V622 H980 V610 H1030 V592 H1070 V578 H1120 V594 H1180 V608 H1240 V594 H1290 V572 H1340 V556 H1390 V572 H1440 V592 H1500 V604 H1560 V618 H1600 V634 V900 Z"/>
+        <path id="ridge-mid" d="M0 900 V666 H50 V652 H100 V666 H160 V682 H220 V668 H280 V646 H330 V630 H380 V646 H440 V664 H500 V682 H560 V668 H610 V642 H660 V622 H700 V638 H750 V658 H810 V676 H870 V690 H930 V674 H980 V652 H1030 V638 H1080 V654 H1140 V672 H1200 V688 H1260 V674 H1310 V652 H1360 V636 H1410 V654 H1470 V674 H1530 V688 H1600 V704 V900 Z"/>
+        <path id="ridge-near" d="M0 900 V742 H60 V724 H120 V742 H180 V758 H240 V742 H300 V718 H360 V700 H420 V718 H480 V740 H540 V760 H600 V778 H660 V760 H720 V738 H780 V720 H840 V740 H900 V762 H960 V778 H1020 V764 H1080 V742 H1140 V724 H1200 V740 H1260 V758 H1320 V776 H1380 V760 H1440 V742 H1500 V758 H1560 V776 H1600 V790 V900 Z"/>
+        <clipPath id="ridge-inset"><rect x="1.5" y="-2" width="1597" height="904"/></clipPath>
+      </defs>
+
+      <rect width="1600" height="900" fill="url(#sky)"/>
+      <rect class="dawn" width="1600" height="900" fill="url(#dawn)"/>
+      <g id="boot-stars" class="stars"></g>
+
+      <g class="clouds">
+        <g transform="translate(96 232)"><g class="cloud a" fill="#c9d8f0" opacity=".10">
+          <rect width="196" height="15"/><rect x="46" y="-17" width="92" height="17"/><rect x="150" y="15" width="104" height="11"/>
+          <rect x="46" width="92" height="2" fill="#ffbe86" opacity=".3"/><rect x="150" y="15" width="104" height="2" fill="#ffbe86" opacity=".22"/>
+        </g></g>
+        <g transform="translate(560 138)"><g class="cloud b" fill="#b9cbe9" opacity=".13">
+          <rect width="238" height="16"/><rect x="66" y="-18" width="110" height="18"/><rect x="184" y="16" width="86" height="11"/>
+          <rect x="66" width="110" height="2" fill="#ffbe86" opacity=".26"/><rect x="184" y="16" width="86" height="2" fill="#ffbe86" opacity=".2"/>
+        </g></g>
+        <g transform="translate(1130 288)"><g class="cloud c" fill="#c9d8f0" opacity=".09">
+          <rect width="164" height="13"/><rect x="38" y="-14" width="78" height="14"/><rect x="118" y="13" width="92" height="10"/>
+          <rect x="38" width="78" height="2" fill="#ffbe86" opacity=".24"/>
+        </g></g>
+        <g transform="translate(286 384)"><g class="cloud d" fill="#b9cbe9" opacity=".11">
+          <rect width="212" height="14"/><rect x="58" y="-16" width="96" height="16"/><rect x="162" y="14" width="74" height="10"/>
+          <rect x="58" width="96" height="2" fill="#ffbe86" opacity=".22"/>
+        </g></g>
+        <g transform="translate(760 84)"><g class="cloud b" fill="#b9cbe9" opacity=".055">
+          <rect width="300" height="10"/><rect x="74" y="-9" width="120" height="9"/>
+        </g></g>
+        <g transform="translate(1290 132)"><g class="cloud c" fill="#c9d8f0" opacity=".05">
+          <rect width="250" height="9"/><rect x="64" y="-8" width="104" height="8"/>
+        </g></g>
+      </g>
+
+      <g class="birds" fill="none" stroke="#0a1018" stroke-width="2.6" stroke-linecap="square">
+        <path d="M836 436 l11 -7 l9 6"/>
+        <path d="M900 460 l9 -6 l8 5"/>
+        <path d="M952 442 l7 -5 l7 4"/>
+      </g>
+
+      <!-- Two ranges behind the sun, then the sun itself, lit from its own top
+           so the disc has a little depth, and the hills cut its base off so it
+           reads as rising rather than pasted on. -->
+      <path class="ridge peak" fill="#3f4d6e" d="M0 900 V690 H40 V668 H80 V640 H120 V610 H160 V578 H200 V544 H240 V512 H280 V488 H320 V514 H360 V546 H400 V578 H440 V608 H480 V638 H520 V664 H560 V684 H600 V700 V900 Z"/>
+      <path class="ridge peak" fill="#465476" d="M1040 900 V700 H1080 V676 H1120 V648 H1160 V616 H1200 V582 H1240 V552 H1280 V532 H1320 V556 H1360 V586 H1400 V614 H1440 V644 H1480 V672 H1520 V694 H1560 V714 H1600 V730 V900 Z"/>
+
+      <g class="sun">
+        <circle class="glow" cx="1010" cy="600" r="330" fill="url(#sunGlow)"/>
+        <circle class="halo" cx="1010" cy="600" r="176" fill="url(#sunHalo)"/>
+        <circle class="disc" cx="1010" cy="600" r="86" fill="url(#sunFace)"/>
+      </g>
+      <rect class="haze" x="0" y="540" width="1600" height="140" fill="url(#haze)"/>
+
+      <use href="#ridge-far" fill="#33405c"/>
+      <use href="#ridge-far" class="rim far" clip-path="url(#ridge-inset)"/>
+
+      <use href="#ridge-mid" fill="#1d2840"/>
+      <use href="#ridge-mid" class="rim mid" clip-path="url(#ridge-inset)"/>
+
+      <g class="cabin" transform="translate(646 642)">
+        <g fill="#080d16">
+          <rect x="0" y="-16" width="30" height="16"/>
+          <rect x="-3" y="-22" width="36" height="6"/>
+          <rect x="2" y="-27" width="26" height="5"/>
+        </g>
+        <rect class="window" x="10" y="-12" width="5" height="5" fill="#ffbe72"/>
+      </g>
+      <g class="fireflies" fill="#ffc47e">
+        <circle cx="657" cy="624" r="2.2"/>
+        <circle cx="671" cy="638" r="1.7"/>
+        <circle cx="643" cy="643" r="1.5"/>
+        <circle cx="665" cy="655" r="1.9"/>
+      </g>
+
+      <g fill="#070c14">
+        <g transform="translate(882 690)">
+          <rect x="-3" y="-34" width="6" height="34"/>
+          <rect x="-26" y="-44" width="52" height="9"/>
+          <rect x="-20" y="-58" width="40" height="9"/>
+          <rect x="-14" y="-72" width="28" height="9"/>
+          <rect x="-8" y="-86" width="16" height="9"/>
+          <rect x="-3" y="-96" width="6" height="8"/>
+        </g>
+        <g transform="translate(1216 688) scale(.62)">
+          <rect x="-3" y="-34" width="6" height="34"/>
+          <rect x="-26" y="-44" width="52" height="9"/>
+          <rect x="-20" y="-58" width="40" height="9"/>
+          <rect x="-14" y="-72" width="28" height="9"/>
+          <rect x="-8" y="-86" width="16" height="9"/>
+          <rect x="-3" y="-96" width="6" height="8"/>
+        </g>
+      </g>
+
+      <use href="#ridge-near" fill="#0b1220"/>
+      <use href="#ridge-near" class="rim near" clip-path="url(#ridge-inset)"/>
+      <use href="#ridge-near" class="grit" fill="url(#dither)"/>
+    </svg>
+  </div>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+  <div class="scrim"></div>
+  <div class="frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+
+  <div class="ui">
+    <header class="brand">
+      <svg class="wordmark" id="boot-mark" viewBox="0 0 246 42" role="img" aria-label="Horizon"></svg>
+      <div class="sub"><span>Minecraft 26.3</span><span class="dim">web client</span></div>
+    </header>
+
+    <section class="load">
+      <div class="topline">
+        <span class="phase" id="boot-phase">Starting</span>
+        <span class="pct" id="boot-pct"></span>
+      </div>
+      <div id="status" role="status" aria-live="polite">Starting…</div>
+      <div class="bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="track"></div><div class="fill" id="boot-fill"></div><div class="sweep"></div><div class="head" id="boot-head"></div>
+      </div>
+      <ol class="log" id="boot-log"></ol>
+      <div class="foot">
+        <span>26.3 · web</span>
+        <span class="clock" id="boot-clock">00:00</span>
+        <span class="hint">First load takes a minute</span>
+      </div>
+    </section>
   </div>
 </div>
 <script>
@@ -155,20 +433,39 @@
 window.horizonBoot = (() => {
   const boot = document.getElementById("boot");
   const fill = document.getElementById("boot-fill");
+  const head = document.getElementById("boot-head");
   const status = document.getElementById("status");
   const pct = document.getElementById("boot-pct");
+  const bar = document.querySelector("#boot .bar");
+  const phaseLabel = document.getElementById("boot-phase");
   const log = document.getElementById("boot-log");
+  const clock = document.getElementById("boot-clock");
   const STAGES = 5;
+  const LABELS = ["Starting", "Downloading", "Unpacking", "Preparing"];
+  // The page opens before any download has a size: this is the one value the
+  // CSS and this script must agree on, so it is set from here at start too.
+  const OPEN = 0.12;
   let at = 0;
-  // The line's stage: starting, downloading, unpacking, installing, failed. It
-  // only ever moves forward, and it is written only when it changes, so the two
-  // downloads reporting at once cannot make it strobe or step back.
+  // The line's stage: starting, downloading, unpacking, installing. It only ever
+  // moves forward, and it is written only when it changes, so the two downloads
+  // reporting at once cannot make it strobe or step back.
   let phase = 0;
   // The line on show, and when it started: the stages done under the bar are
   // those lines, with the seconds each took.
   let line = null;
   let since = performance.now();
+  const started = performance.now();
   const seconds = (from) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
+  const pad = (n) => String(n).padStart(2, "0");
+  const tickClock = () => {
+    const ms = performance.now() - started;
+    clock.textContent = `${pad(Math.floor(ms / 60000))}:${pad(Math.floor(ms / 1000) % 60)}`;
+  };
+  const timer = setInterval(tickClock, 500);
+  // The scene's light is the bar's fraction: 0.12 is the pre-dawn the page opens
+  // on, 1 is the sun clear of the ridge with the stars gone.
+  const dawn = (fraction) => boot.style.setProperty("--dawn", (OPEN + (1 - OPEN) * fraction).toFixed(3));
+  dawn(0);
   // A finished stage under the bar.
   function done(text, took) {
     const li = document.createElement("li");
@@ -191,39 +488,161 @@ window.horizonBoot = (() => {
     progress(fraction) {
       if (!Number.isFinite(fraction)) return;
       at = Math.max(at, Math.min(1, fraction));
-      fill.style.width = `${(at * 100).toFixed(1)}%`;
+      fill.style.width = `${(at * 100).toFixed(2)}%`;
+      head.style.left = `${(at * 100).toFixed(2)}%`;
       pct.textContent = `${Math.round(at * 100)}%`;
+      if (bar) bar.setAttribute("aria-valuenow", String(Math.round(at * 100)));
       boot.classList.add("shared");
+      dawn(at);
     },
     // The line under the bar, for a stage at or after the current one.
     say(text, next = phase) {
       if (next < phase) return;
       phase = next;
       if (next >= 2) boot.classList.add("working");
+      phaseLabel.textContent = LABELS[Math.min(next, LABELS.length - 1)];
       if (line === text) return;
       if (line !== null) done(line, seconds(since));
       line = text;
       since = performance.now();
       status.textContent = text;
     },
-    // The game never starts: the message, with the bar red and still, and the
-    // line finally fixed (no later download message can replace it).
+    // The game never starts: the message, with the scene dimmed and still, and
+    // the line finally fixed (no later download message can replace it).
     fail(text) {
       phase = 9;
+      clearInterval(timer);
       boot.style.display = "";
       boot.classList.remove("gone");
       boot.classList.add("error");
+      phaseLabel.textContent = "Error";
+      boot.querySelector(".foot .hint").textContent = "Reload once this is fixed";
       status.textContent = text;
     },
     // The game started: fade the screen out, then keep it out of the way.
     done() {
+      clearInterval(timer);
       if (line !== null) done(line, seconds(since));
       line = null;
       boot.classList.add("gone");
-      setTimeout(() => { if (boot.classList.contains("gone")) boot.style.display = "none"; }, 450);
+      setTimeout(() => { if (boot.classList.contains("gone")) boot.style.display = "none"; }, 500);
     },
   };
 })();
+
+// The wordmark is a bitmap of 5 by 7 blocks per letter, drawn as rectangles: no
+// webfont to request, and the letters stay hard-edged at any size. The last O
+// keeps one amber block in its counter — the same sun that is on the horizon.
+(() => {
+  const svg = document.getElementById("boot-mark");
+  if (!svg) return;
+  const GLYPHS = {
+    H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+    Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+    N: ["10001", "11001", "10101", "10101", "10011", "10011", "10001"],
+  };
+  const P = 6;
+  const NS = "http://www.w3.org/2000/svg";
+  const shadow = document.createElementNS(NS, "g");
+  shadow.setAttribute("fill", "#05080e");
+  shadow.setAttribute("transform", "translate(0 1.6)");
+  const face = document.createElementNS(NS, "g");
+  face.setAttribute("fill", "#f3ecde");
+  let col = 0;
+  for (const letter of "HORIZON") {
+    const rows = GLYPHS[letter];
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (rows[r][c] !== "1") continue;
+        for (const parent of [shadow, face]) {
+          const rect = document.createElementNS(NS, "rect");
+          rect.setAttribute("x", (col + c) * P);
+          rect.setAttribute("y", r * P);
+          rect.setAttribute("width", P);
+          rect.setAttribute("height", P);
+          parent.append(rect);
+        }
+      }
+    }
+    col += 6;
+  }
+  // The second O's counter, one block of sunlight.
+  const sun = document.createElementNS(NS, "rect");
+  sun.setAttribute("class", "mark-sun");
+  sun.setAttribute("x", 30 * P + 2 * P + 1);
+  sun.setAttribute("y", 3 * P + 1);
+  sun.setAttribute("width", P - 2);
+  sun.setAttribute("height", P - 2);
+  sun.setAttribute("fill", "#f6b36b");
+  face.append(sun);
+  svg.append(shadow, face);
+})();
+
+// A portrait screen crops the panorama hard. Rather than lose the sun to the
+// right edge, the scene is drawn from a narrower box around it, and the box is
+// swapped back on a wide screen or a rotation.
+(() => {
+  const art = document.querySelector("#boot .art");
+  if (!art) return;
+  const fit = () => {
+    const portrait = innerWidth / innerHeight < 0.95;
+    art.setAttribute("viewBox", portrait ? "700 0 620 900" : "0 0 1600 900");
+  };
+  fit();
+  addEventListener("resize", fit);
+})();
+
+// The star field is placed once, from a fixed seed, so it is the same sky on
+// every load and cannot flash a different constellation mid-boot. Three groups
+// twinkle out of step instead of ninety separate animations.
+(() => {
+  const host = document.getElementById("boot-stars");
+  if (!host) return;
+  const NS = "http://www.w3.org/2000/svg";
+  let seed = 20261207;
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const groups = [0, 1, 2].map(() => {
+    const g = document.createElementNS(NS, "g");
+    host.append(g);
+    return g;
+  });
+  for (let i = 0; i < 96; i++) {
+    const size = rand() < 0.82 ? 1.6 : 2.6;
+    const rect = document.createElementNS(NS, "rect");
+    rect.setAttribute("x", Math.round(rand() * 1590));
+    rect.setAttribute("y", Math.round(rand() * 520));
+    rect.setAttribute("width", size);
+    rect.setAttribute("height", size);
+    rect.setAttribute("fill", "#dfe8fb");
+    rect.setAttribute("opacity", (0.22 + rand() * 0.62).toFixed(2));
+    groups[i % 3].append(rect);
+  }
+  // A handful of bright stars get a cross glint, which is what stops a random
+  // dot field from reading as noise.
+  for (let i = 0; i < 6; i++) {
+    const x = Math.round(40 + rand() * 1450);
+    const y = Math.round(30 + rand() * 350);
+    const g = document.createElementNS(NS, "g");
+    for (const [w, h, dx, dy, o] of [[11, 1, -4, 0.5, .34], [1, 11, 0.5, -4, .34], [2.4, 2.4, 0, 0, .95]]) {
+      const rect = document.createElementNS(NS, "rect");
+      rect.setAttribute("x", x + dx);
+      rect.setAttribute("y", y + dy);
+      rect.setAttribute("width", w);
+      rect.setAttribute("height", h);
+      rect.setAttribute("fill", "#eef4ff");
+      rect.setAttribute("opacity", o);
+      g.append(rect);
+    }
+    groups[i % 3].append(g);
+  }
+})();
+
 // A module that fails to load or run never reaches main.js's own handlers. Say so
 // over the page instead of leaving it black. Reload once: a refresh that raced the
 // service worker or a half-written cache recovers on the next load.
@@ -234,6 +653,9 @@ setTimeout(() => {
     "Check the browser console for the failed file, then reload this page.";
   if (window.horizonBoot) window.horizonBoot.fail(message);
   else status.textContent = message;
+  // The countdown below rewrites this line every second; a live region would
+  // read all of it out, so the failure is announced once and then it is quiet.
+  status.setAttribute("aria-live", "off");
   if (sessionStorage.getItem("horizon-boot-reload") === "1") return;
   sessionStorage.setItem("horizon-boot-reload", "1");
   let left = 8;
