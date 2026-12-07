@@ -12,6 +12,12 @@ sessionStorage.removeItem("horizon-boot-reload");
 const ROOT = ".local/horizon-client/26.3";
 const status = document.getElementById("status");
 const notice = document.getElementById("notice");
+// index.html's boot screen: the bar, the line under it, and the fade out once
+// the game has started. Absent only if this page was built without it.
+const boot = window.horizonBoot;
+// A reason the game can't run, on the boot screen (or the plain line, if the
+// page has no boot screen).
+const failBoot = (text) => (boot ? boot.fail(text) : (status.textContent = text));
 
 // The browser's WebGPU adapter, which is what the game will draw with. Browsers
 // hide the GPU's name, but they say when the adapter is a fallback: one that
@@ -95,18 +101,19 @@ async function webgpu() {
     if (!navigator.gpu) {
         // Browsers give WebGPU and shared memory only to secure pages, so a page
         // opened at a plain http address on the network has neither.
-        status.textContent = window.isSecureContext ?
+        failBoot(window.isSecureContext ?
             `Horizon needs WebGPU, which this browser doesn't offer.` :
             `Horizon needs WebGPU, and browsers offer it only to secure pages: https, localhost, or an\n` +
             `origin listed in chrome://flags/#unsafely-treat-insecure-origin-as-secure.\n\n` +
             `Add ${location.origin} to that list, restart the browser, and open this address again ` +
-            `(or open /__diag on this address for a checklist).`;
+            `(or open /__diag on this address for a checklist).`);
         return false;
     }
     const adapter = await navigator.gpu.requestAdapter().catch(() => null);
     if (!adapter) {
-        status.textContent = "Horizon needs WebGPU, and this browser offers it but found no GPU to use " +
-            `(it may be switched off, or the graphics driver not supported).`;
+        failBoot(
+            "Horizon needs WebGPU, and this browser offers it but found no GPU to use " +
+            `(it may be switched off, or the graphics driver not supported).`);
         return false;
     }
     if (onCpu(adapter)) softwareNotice();
@@ -314,15 +321,31 @@ async function versioned() {
         manifest: at("fs/manifest.txt") };
 }
 
+// The downloads that run at once, by label, for one bar over both: the module
+// and the resources arrive together, and a bar that filled from one of them
+// while the other was still half way would look stuck.
+const loads = new Map();
+
 async function download(url, label) {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: ${response.status} ${response.statusText}`);
     const total = Number(response.headers.get("Content-Length")) || 0;
     let received = 0;
+    if (total) loads.set(label, { received: 0, total });
     const counted = response.body.pipeThrough(new TransformStream({
         transform(chunk, controller) {
             received += chunk.length;
-            if (total) status.textContent = `${label} ${Math.round((received / total) * 100)}%`;
+            if (total) {
+                loads.set(label, { received, total });
+                let done = 0;
+                let size = 0;
+                for (const load of loads.values()) {
+                    done += load.received;
+                    size += load.total;
+                }
+                status.textContent = `${label}\u2026`;
+                boot?.progress(size ? done / size : 0);
+            }
             controller.enqueue(chunk);
         },
     }));
@@ -540,6 +563,8 @@ async function main() {
     // Let the status paint before the game blocks the page while it loads.
     await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     status.textContent = "";
+    // The game owns the screen from here: the boot screen fades away.
+    boot?.done();
     // The game's command-line arguments, from the address: ?args=--world%20T
     const args = (new URLSearchParams(location.search).get("args") ?? "").split(" ").filter(Boolean);
     // F3's `Tick spike:` line is where a slow server tick says which step took it, and a
@@ -573,4 +598,5 @@ main().catch((e) => {
         "\n\nThe page isn't cross-origin isolated: its server must send " +
         "Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp.";
     status.textContent = `Horizon could not start:\n${e}${isolation}`;
+    boot?.fail(status.textContent);
 });

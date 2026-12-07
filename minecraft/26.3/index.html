@@ -7,14 +7,50 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body > canvas { display: block; width: 100vw !important; height: 100vh !important; outline: none; }
-  #status {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    color: #ddd; font: 16px/1.5 system-ui, sans-serif; text-align: center; padding: 16px;
-    pointer-events: none; white-space: pre-line;
+  /* The boot screen: a plain dark panel, the name, a thin bar and one line of
+     status, in the spirit of the browser clients this one follows. It sits
+     under nothing and over everything until the game draws its first frame. */
+  #boot {
+    position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 100% at 50% 40%, #141b26 0%, #0a0e15 58%, #05070a 100%);
+    color: #e3e9f2; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    pointer-events: none; transition: opacity .4s ease;
   }
-  #status:empty { display: none; }
+  #boot.gone { opacity: 0; }
+  #boot .panel { width: min(320px, 76vw); text-align: center; padding-bottom: 8px; }
+  #boot .mark {
+    font-size: clamp(22px, 6vw, 30px); font-weight: 700; letter-spacing: .34em;
+    text-indent: .34em; color: #f1f5fa;
+  }
+  #boot .sub {
+    margin-top: 5px; font-size: 10px; letter-spacing: .24em; text-indent: .24em;
+    text-transform: uppercase; color: #626d7d;
+  }
+  #boot .track {
+    position: relative; height: 4px; margin: 26px 0 12px; border-radius: 2px;
+    background: #19202b; overflow: hidden;
+  }
+  #boot .fill {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 0;
+    background: #6fbf8b; transition: width .25s ease;
+  }
+  #boot .sheen {
+    position: absolute; top: 0; bottom: 0; left: -45%; width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .3), transparent);
+    animation: sweep 1.7s linear infinite;
+  }
+  @keyframes sweep { from { left: -45%; } to { left: 100%; } }
+  #boot .line { min-height: 42px; }
+  #boot #status { color: #95a2b5; font-size: 13px; white-space: pre-line; }
+  #boot .version {
+    position: absolute; left: 0; right: 0; bottom: 16px; text-align: center;
+    font-size: 10px; letter-spacing: .16em; color: #3c4856;
+  }
+  #boot.error .fill { width: 100% !important; background: #a95454; }
+  #boot.error .sheen { display: none; }
+  #boot.error #status { color: #e6a8a8; }
   #notice {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; gap: 10px;
+    position: fixed; top: 0; left: 0; right: 0; z-index: 4; display: flex; gap: 10px;
     align-items: flex-start; padding: 8px 12px; background: rgba(90, 45, 12, .95);
     color: #ffe8d6; font: 13px/1.45 system-ui, sans-serif; pointer-events: none;
   }
@@ -29,8 +65,51 @@
 </head>
 <body>
 <div id="notice" hidden></div>
-<div id="status">Starting…</div>
+<div id="boot">
+  <div class="panel">
+    <div class="mark">HORIZON</div>
+    <div class="sub">Minecraft 26.3</div>
+    <div class="track"><div class="fill" id="boot-fill"></div><div class="sheen"></div></div>
+    <div class="line"><div id="status">Starting…</div></div>
+  </div>
+  <div class="version">26.3 &middot; web</div>
+</div>
 <script>
+// The boot screen's own controls, used by main.js: the bar follows the one
+// large download that reports its size, and the screen goes away once the game
+// has started. It stays in the page (hidden) so a later failure can use it.
+window.horizonBoot = (() => {
+  const boot = document.getElementById("boot");
+  const fill = document.getElementById("boot-fill");
+  const status = document.getElementById("status");
+  let at = 0;
+  return {
+    // A fraction of the download, 0 to 1. Only forward: two files download at
+    // once and the larger one starts first.
+    progress(fraction) {
+      if (!Number.isFinite(fraction)) return;
+      at = Math.max(at, Math.min(1, fraction));
+      fill.style.width = `${(at * 100).toFixed(1)}%`;
+    },
+    // The line under the bar. A message without a fraction leaves the bar as
+    // it was, with its sheen still moving: "working", not "stuck".
+    say(text) {
+      status.textContent = text;
+    },
+    // The game never starts: the message, with the bar red and still.
+    fail(text) {
+      boot.style.display = "";
+      boot.classList.remove("gone");
+      boot.classList.add("error");
+      status.textContent = text;
+    },
+    // The game started: fade the screen out, then keep it out of the way.
+    done() {
+      boot.classList.add("gone");
+      setTimeout(() => { if (boot.classList.contains("gone")) boot.style.display = "none"; }, 450);
+    },
+  };
+})();
 // A module that fails to load or run never reaches main.js's own handlers. Say so
 // over the page instead of leaving it black. Reload once: a refresh that raced the
 // service worker or a half-written cache recovers on the next load.
