@@ -329,6 +329,10 @@ async function versioned() {
 // and the resources arrive together, and a bar that filled from one of them
 // while the other was still half way would look stuck.
 const loads = new Map();
+// How many of them are still streaming. The module finishes first on a slow
+// connection; the line must keep saying the download is going while the
+// resources are still arriving, not switch to unpacking the finished one.
+let downloading = 0;
 
 async function download(url, label) {
     const response = await fetch(url);
@@ -336,6 +340,7 @@ async function download(url, label) {
     const total = Number(response.headers.get("Content-Length")) || 0;
     let received = 0;
     if (total) loads.set(label, { received: 0, total });
+    downloading += 1;
     const counted = response.body.pipeThrough(new TransformStream({
         transform(chunk, controller) {
             received += chunk.length;
@@ -347,10 +352,15 @@ async function download(url, label) {
                     done += load.received;
                     size += load.total;
                 }
-                say("Downloading the game\u2026", 1);
+                say("Downloading the game…", 1);
                 boot?.progress(size ? done / size : 0);
             }
             controller.enqueue(chunk);
+        },
+        // The body ended: with the last one, the rest is unpacking.
+        flush() {
+            downloading -= 1;
+            if (downloading === 0) say("Unpacking…", 2);
         },
     }));
     return counted;
@@ -505,7 +515,6 @@ async function wasmBytes(packed, raw) {
     try {
         const stream = await download(packed, "Downloading the game");
         if (typeof DecompressionStream !== "function") throw new Error("no DecompressionStream");
-        say("Unpacking\u2026", 2);
         return await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     } catch (e) {
         console.warn(`Horizon: the packed module was not usable (${e}); downloading it uncompressed`);
@@ -520,15 +529,12 @@ async function served() {
     // cross-origin isolated page.
     if (!window.crossOriginIsolated) throw new Error("the page can't share memory with the game's threads");
     const files = await versioned();
-    status.textContent = "Loading the game…";
+    say("Loading the game…", 1);
     // The resources download and unpack while the module downloads and
     // compiles (a first visit waited for one, then the other).
     const started = performance.now();
     const tar = download(files.boot, "Downloading resources")
-        .then((gz) => {
-            say("Unpacking\u2026", 2);
-            return new Response(gz.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-        });
+        .then((gz) => new Response(gz.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
     const wasm = wasmBytes(files.packed, files.wasm);
     const manifest = fetch(files.manifest).then((r) => r.text());
     // A failure while the module loads leaves these unread: not unhandled.
