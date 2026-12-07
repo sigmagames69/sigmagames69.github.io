@@ -7,48 +7,105 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body > canvas { display: block; width: 100vw !important; height: 100vh !important; outline: none; }
-  /* The boot screen: a plain dark panel, the name, a thin bar and one line of
-     status, in the spirit of the browser clients this one follows. It sits
-     under nothing and over everything until the game draws its first frame. */
+  /* The boot screen: text only, set like a quiet build log. A wordmark and the
+     version over one hairline, the stage running and the bar under it, then the
+     stages already done and how long they took. No pictures: the colours, the
+     spacing and the type carry it. It sits over the canvas until the first
+     frame of the world. */
   #boot {
-    position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(120% 100% at 50% 40%, #141b26 0%, #0a0e15 58%, #05070a 100%);
-    color: #e3e9f2; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-    pointer-events: none; transition: opacity .4s ease;
+    position: fixed; inset: 0; z-index: 3;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    background: #070a0f;
+    color: #e9eef5;
+    font: 400 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    pointer-events: none;
+    transition: opacity .45s ease;
   }
   #boot.gone { opacity: 0; }
-  #boot .panel { width: min(320px, 76vw); text-align: center; padding-bottom: 8px; }
+  #boot .panel { width: min(520px, 100%); }
+
+  #boot .head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  }
   #boot .mark {
-    font-size: clamp(22px, 6vw, 30px); font-weight: 700; letter-spacing: .34em;
-    text-indent: .34em; color: #f1f5fa;
+    font-size: clamp(15px, 3.4vw, 17px); font-weight: 680; letter-spacing: .38em;
+    text-indent: .38em; color: #f3f7fb;
   }
-  #boot .sub {
-    margin-top: 5px; font-size: 10px; letter-spacing: .24em; text-indent: .24em;
-    text-transform: uppercase; color: #626d7d;
+  #boot .meta {
+    font: 500 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .2em; text-transform: uppercase; color: #5b6a7f; white-space: nowrap;
   }
+
+  #boot .rule { height: 1px; margin: 15px 0 20px; background: #1a222d; }
+
+  #boot .stage {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 14px;
+    font: 400 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  #boot #status { color: #c6d0dd; white-space: pre-line; }
+  #boot .pct {
+    flex: none; font-size: 12px; color: #74d3a3; font-variant-numeric: tabular-nums;
+    opacity: 0; transition: opacity .3s ease;
+  }
+  #boot.shared .pct { opacity: 1; }
+
   #boot .track {
-    position: relative; height: 4px; margin: 26px 0 12px; border-radius: 2px;
-    background: #19202b; overflow: hidden;
+    position: relative; height: 3px; margin: 12px 0 0; border-radius: 2px;
+    background: #141a23; overflow: hidden;
   }
   #boot .fill {
     position: absolute; top: 0; bottom: 0; left: 0; width: 0;
-    background: #6fbf8b; transition: width .25s ease;
+    background: linear-gradient(90deg, #2f7f5c, #74d3a3);
+    transition: width .3s ease;
   }
+  /* Before the first number arrives there is nothing to measure: a short light
+     runs the track instead of a bar sitting at zero. */
   #boot .sheen {
-    position: absolute; top: 0; bottom: 0; left: -45%; width: 45%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .3), transparent);
-    animation: sweep 1.7s linear infinite;
+    position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(139, 209, 178, .3), transparent);
+    animation: sweep 1.9s cubic-bezier(.45, 0, .55, 1) infinite;
   }
-  @keyframes sweep { from { left: -45%; } to { left: 100%; } }
-  #boot .line { min-height: 42px; }
-  #boot #status { color: #95a2b5; font-size: 13px; white-space: pre-line; }
-  #boot .version {
-    position: absolute; left: 0; right: 0; bottom: 16px; text-align: center;
-    font-size: 10px; letter-spacing: .16em; color: #3c4856;
+  #boot.shared .sheen { display: none; }
+  @keyframes sweep { from { left: -40%; } to { left: 100%; } }
+
+  #boot .log {
+    list-style: none; margin: 18px 0 0; padding: 0;
+    font: 400 12px/1.95 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  #boot.error .fill { width: 100% !important; background: #a95454; }
-  #boot.error .sheen { display: none; }
-  #boot.error #status { color: #e6a8a8; }
+  #boot .log li {
+    display: flex; align-items: baseline; gap: 10px; color: #6c7889;
+    animation: enter .3s ease both;
+  }
+  @keyframes enter { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+  #boot .log .tick { flex: none; color: #3f7d60; }
+  #boot .log .what { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #boot .log .took { flex: none; color: #394453; font-variant-numeric: tabular-nums; }
+
+  #boot .foot {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    margin-top: 22px;
+    font: 400 10px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .16em; text-transform: uppercase; color: #2f3a48;
+  }
+  #boot .foot .hint { text-align: right; }
+
+  #boot.error .rule { background: #331e1e; }
+  /* The message is the whole screen's business now: no bar under it, and no
+     percentage, which a failed load has nothing to say about. */
+  #boot.error .track { display: none; }
+  #boot.error .sheen, #boot.error .pct { display: none; }
+  #boot.error #status { color: #e0a2a2; }
+  #boot.error .log .tick { color: #6b3f3f; }
+
+  @media (max-width: 430px) {
+    #boot .meta .platform, #boot .foot .hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #boot, #boot .fill, #boot .pct { transition: none; }
+    #boot .sheen { display: none !important; }
+    #boot .log li { animation: none; }
+  }
   #notice {
     position: fixed; top: 0; left: 0; right: 0; z-index: 4; display: flex; gap: 10px;
     align-items: flex-start; padding: 8px 12px; background: rgba(90, 45, 12, .95);
@@ -67,40 +124,79 @@
 <div id="notice" hidden></div>
 <div id="boot">
   <div class="panel">
-    <div class="mark">HORIZON</div>
-    <div class="sub">Minecraft 26.3</div>
+    <div class="head">
+      <div class="mark">HORIZON</div>
+      <div class="meta">Minecraft 26.3<span class="platform"> · web</span></div>
+    </div>
+    <div class="rule"></div>
+    <div class="stage">
+      <div id="status">Starting…</div>
+      <div class="pct" id="boot-pct"></div>
+    </div>
     <div class="track"><div class="fill" id="boot-fill"></div><div class="sheen"></div></div>
-    <div class="line"><div id="status">Starting…</div></div>
+    <ol class="log" id="boot-log"></ol>
+    <div class="foot">
+      <div>26.3 · web</div>
+      <div class="hint">First load takes a minute</div>
+    </div>
   </div>
-  <div class="version">26.3 &middot; web</div>
 </div>
 <script>
 // The boot screen's own controls, used by main.js: one bar over the downloads
-// that report their size, a line for the stage they are in, and the fade out
-// once the game has started. It stays in the page (hidden) so a later failure
-// can use it.
+// that report their size, the stage they are in, and the fade out once the game
+// has started. It stays in the page (hidden) so a later failure can use it.
 window.horizonBoot = (() => {
   const boot = document.getElementById("boot");
   const fill = document.getElementById("boot-fill");
   const status = document.getElementById("status");
+  const pct = document.getElementById("boot-pct");
+  const log = document.getElementById("boot-log");
+  const STAGES = 5;
   let at = 0;
-  // The line's stage: starting, downloading, unpacking, installing, failed.
-  // It only ever moves forward, and it is written only when it changes, so the
-  // two downloads reporting at once cannot make it strobe or step back.
+  // The line's stage: starting, downloading, unpacking, installing, failed. It
+  // only ever moves forward, and it is written only when it changes, so the two
+  // downloads reporting at once cannot make it strobe or step back.
   let phase = 0;
+  // The line on show, and when it started: the stages done under the bar are
+  // those lines, with the seconds each took.
+  let line = null;
+  let since = performance.now();
+  const seconds = (from) => `${((performance.now() - from) / 1000).toFixed(1)} s`;
+  // A finished stage under the bar.
+  function done(text, took) {
+    const li = document.createElement("li");
+    const tick = document.createElement("span");
+    tick.className = "tick";
+    tick.textContent = "\u2713";
+    const what = document.createElement("span");
+    what.className = "what";
+    what.textContent = text;
+    const time = document.createElement("span");
+    time.className = "took";
+    time.textContent = took;
+    li.append(tick, what, time);
+    log.append(li);
+    while (log.children.length > STAGES) log.firstElementChild.remove();
+  }
   return {
-    // The bar's fraction, 0 to 1, over everything downloading. Only forward:
-    // a later, smaller report (a retried file) cannot empty it.
+    // The bar's fraction, 0 to 1, over everything downloading. Only forward: a
+    // later, smaller report (a retried file) cannot empty it.
     progress(fraction) {
       if (!Number.isFinite(fraction)) return;
       at = Math.max(at, Math.min(1, fraction));
       fill.style.width = `${(at * 100).toFixed(1)}%`;
+      pct.textContent = `${Math.round(at * 100)}%`;
+      boot.classList.add("shared");
     },
     // The line under the bar, for a stage at or after the current one.
     say(text, next = phase) {
       if (next < phase) return;
+      if (line === text) return;
+      if (line !== null) done(line, seconds(since));
+      line = text;
+      since = performance.now();
       phase = next;
-      if (status.textContent !== text) status.textContent = text;
+      status.textContent = text;
     },
     // The game never starts: the message, with the bar red and still, and the
     // line finally fixed (no later download message can replace it).
@@ -113,6 +209,8 @@ window.horizonBoot = (() => {
     },
     // The game started: fade the screen out, then keep it out of the way.
     done() {
+      if (line !== null) done(line, seconds(since));
+      line = null;
       boot.classList.add("gone");
       setTimeout(() => { if (boot.classList.contains("gone")) boot.style.display = "none"; }, 450);
     },
