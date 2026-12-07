@@ -335,12 +335,24 @@ const loads = new Map();
 let downloading = 0;
 
 async function download(url, label) {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url}: ${response.status} ${response.statusText}`);
+    // Counted before the request is sent: a stream whose headers are still on
+    // their way is downloading too, and the other one's end must not say the
+    // unpacking has begun while this one has not received a byte yet.
+    downloading += 1;
+    let response;
+    try {
+        response = await fetch(url);
+    } catch (e) {
+        downloading -= 1;
+        throw e;
+    }
+    if (!response.ok) {
+        downloading -= 1;
+        throw new Error(`${url}: ${response.status} ${response.statusText}`);
+    }
     const total = Number(response.headers.get("Content-Length")) || 0;
     let received = 0;
     if (total) loads.set(label, { received: 0, total });
-    downloading += 1;
     const counted = response.body.pipeThrough(new TransformStream({
         transform(chunk, controller) {
             received += chunk.length;
@@ -353,14 +365,20 @@ async function download(url, label) {
                     size += load.total;
                 }
                 say("Downloading the game…", 1);
-                boot?.progress(size ? done / size : 0);
+                // 99% until every stream has ended: one file's last byte does
+                // not make the bar full while the other is still arriving.
+                boot?.progress(size ? Math.min(done / size, 0.99) : 0);
             }
             controller.enqueue(chunk);
         },
-        // The body ended: with the last one, the rest is unpacking.
+        // The body ended: with the last one, the downloads are done and the
+        // rest is unpacking.
         flush() {
             downloading -= 1;
-            if (downloading === 0) say("Unpacking…", 2);
+            if (downloading === 0) {
+                boot?.progress(1);
+                say("Unpacking…", 2);
+            }
         },
     }));
     return counted;
