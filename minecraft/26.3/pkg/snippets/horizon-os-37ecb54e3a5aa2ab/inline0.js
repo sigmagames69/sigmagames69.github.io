@@ -293,16 +293,26 @@ function listen(lid, name, relays) {
                     ws.send(packet(0x04, str8(peer), bytes16(answer)));
                 } else if (b[0] === 0x03) {
                     ws.send(packet(0x03, str8(readStr8(b, 1)[0]), bytes16("[]")));
-                } else if (b[0] === 0x06) {
+                } else if (b[0] === 0x05) {
+                    // RelayPacket05ClientSuccess: the guest's channel is
+                    // open. Its signaling socket closes next, and that close
+                    // is not a lost player.
                     const [peer] = readStr8(b, 1);
                     const p = peers.get(peer);
-                    if (p && !p.open) p.pc.close();
-                    peers.delete(peer);
+                    if (p) p.ready = true;
+                } else if (b[0] === 0x06 || b[0] === 0xfe) {
+                    // Without a success packet the guest never connected, so
+                    // its leave is real and the pending channel can go now. A
+                    // successful peer stays: its channel can open a moment
+                    // after the signaling socket closes, and its timer above
+                    // drops it if it never does.
+                    const [peer] = readStr8(b, 1);
+                    const p = peers.get(peer);
+                    if (p && !p.open && !p.ready) {
+                        p.pc.close();
+                        peers.delete(peer);
+                    }
                 }
-                // 0xFE: the guest's signaling socket closed. A guest closes
-                // it as soon as its channel opens, so this is not a lost
-                // player; the peer's own timer handles a channel that never
-                // opens.
             } catch (e) {
                 console.warn("Horizon: shared world peer:", e);
             }
