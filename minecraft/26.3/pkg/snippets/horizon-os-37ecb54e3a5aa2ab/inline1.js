@@ -251,3 +251,24 @@ function installDropTarget() {
     });
 }
 installDropTarget();
+// Ctrl+V: the browser's paste event carries the system clipboard's text. The
+// game takes it on the next frame and types it into the focused field
+// (chat, a sign, a book, a search box). Copying in the game writes back.
+let pastedText = "";
+if (typeof document !== "undefined") {
+    document.addEventListener("paste", (e) => {
+        const text = e.clipboardData ? e.clipboardData.getData("text/plain") : "";
+        if (text) pastedText += text;
+        e.preventDefault();
+    }, true);
+}
+export function horizon_take_paste() {
+    const text = pastedText;
+    pastedText = "";
+    return text;
+}
+export function horizon_set_clipboard_text(text) {
+    try {
+        navigator.clipboard.writeText(text).catch(() => {});
+    } catch (e) {}
+}
