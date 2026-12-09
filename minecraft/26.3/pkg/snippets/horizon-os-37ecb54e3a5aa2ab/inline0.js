@@ -149,7 +149,7 @@ function joinShared(id, code, relays) {
         const timer = setTimeout(() => {
             if (!opened) {
                 retry = false;
-                why = "Could not reach the shared world (timed out)";
+                why = "Could not reach the shared world. Both devices must be on the same network.";
                 ws.close();
                 pc?.close();
             }
@@ -169,6 +169,18 @@ function joinShared(id, code, relays) {
             try {
                 if (b[0] === 0x01) {
                     pc = new RTCPeerConnection({ iceServers: iceServers(b) });
+                    // A channel that never connects is a network problem, not
+                    // a protocol one: say so instead of waiting for the timer.
+                    pc.oniceconnectionstatechange = () => {
+                        if (pc.iceConnectionState === "failed" && !opened && !settled) {
+                            retry = false;
+                            settled = true;
+                            clearTimeout(timer);
+                            ws.close();
+                            pc.close();
+                            fail("Could not reach the shared world. Both devices must be on the same network.");
+                        }
+                    };
                     const channel = pc.createDataChannel("horizon", { ordered: true });
                     channel.onopen = () => {
                         opened = true;
@@ -250,9 +262,20 @@ function listen(lid, name, relays) {
                     const pc = new RTCPeerConnection({ iceServers: servers });
                     const p = { pc, open: false };
                     peers.set(peer, p);
+                    // The relay's "guest left" can arrive before this side's
+                    // channel-open event (the guest closes its signaling
+                    // socket the moment its channel opens), so a peer is
+                    // dropped by time, not by that notice.
+                    p.expire = setTimeout(() => {
+                        if (!p.open && peers.get(peer) === p) {
+                            p.pc.close();
+                            peers.delete(peer);
+                        }
+                    }, 30000);
                     pc.ondatachannel = ({ channel }) => {
                         const opened = () => {
                             p.open = true;
+                            clearTimeout(p.expire);
                             peers.delete(peer);
                             const id = onListen(lid, 1, peer);
                             channelSocket(id, channel, pc);
@@ -270,12 +293,16 @@ function listen(lid, name, relays) {
                     ws.send(packet(0x04, str8(peer), bytes16(answer)));
                 } else if (b[0] === 0x03) {
                     ws.send(packet(0x03, str8(readStr8(b, 1)[0]), bytes16("[]")));
-                } else if (b[0] === 0x06 || b[0] === 0xfe) {
+                } else if (b[0] === 0x06) {
                     const [peer] = readStr8(b, 1);
                     const p = peers.get(peer);
                     if (p && !p.open) p.pc.close();
                     peers.delete(peer);
                 }
+                // 0xFE: the guest's signaling socket closed. A guest closes
+                // it as soon as its channel opens, so this is not a lost
+                // player; the peer's own timer handles a channel that never
+                // opens.
             } catch (e) {
                 console.warn("Horizon: shared world peer:", e);
             }

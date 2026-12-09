@@ -1,4 +1,4 @@
-import { horizon_http_get } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=9da8f0367d421f02';
+import { horizon_http_get } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=e2bb84f510e4f236';
 import { horizon_console, horizon_download, horizon_pick_file, horizon_picked_kind, horizon_pointer_lock } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=35dbdf1eb1035d65';
 import { horizon_spawn_worker } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline2.js?v=fa820f866dcd4f8d';
 import { horizon_fetch_sync } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline3.js?v=8ccf4f5034f93f44';
@@ -6,8 +6,8 @@ import * as import1 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline2.js?v=fa
 import * as import2 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=35dbdf1eb1035d65"
 import * as import3 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=35dbdf1eb1035d65"
 import * as import4 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=35dbdf1eb1035d65"
-import * as import5 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=9da8f0367d421f02"
-import * as import6 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=9da8f0367d421f02"
+import * as import5 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=e2bb84f510e4f236"
+import * as import6 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=e2bb84f510e4f236"
 import * as import7 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=35dbdf1eb1035d65"
 import * as import8 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=35dbdf1eb1035d65"
 
