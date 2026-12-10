@@ -118,12 +118,17 @@ function lock(canvas) {
     } catch (e) {}
 }
 // Asked at every mouse motion (hundreds to thousands a second with a fast
-// mouse): kept from the lock's events, not looked up each time.
+// mouse): kept from the lock's events, not looked up each time. A lock the
+// game really held and the browser took away is the Escape key the page never
+// sees; a request the browser refused (no click or key yet) never held it and
+// must wait for the next one instead.
 let lockedCanvas = false;
 if (typeof document !== "undefined") {
     document.addEventListener("pointerlockchange", () => {
-        lockedCanvas = !!document.pointerLockElement &&
-            document.pointerLockElement === document.querySelector("canvas");
+        const canvas = document.querySelector("canvas");
+        const locked = !!canvas && document.pointerLockElement === canvas;
+        if (wantLock && !locked && lockedCanvas) lostLock = true;
+        lockedCanvas = locked;
     });
 }
 export function horizon_pointer_locked() {
@@ -133,13 +138,6 @@ export function horizon_pointer_lock(want) {
     wantLock = want;
     const canvas = document.querySelector("canvas");
     if (!canvas) return;
-    if (hooked === null) {
-        // Escape while the pointer is locked only releases the lock: the page
-        // never sees the key, so the game hears of it as a lost lock.
-        document.addEventListener("pointerlockchange", () => {
-            if (wantLock && !document.pointerLockElement) lostLock = true;
-        });
-    }
     if (hooked !== canvas) {
         hooked = canvas;
         // Browsers refuse the lock asked with Escape (no user gesture), and for
