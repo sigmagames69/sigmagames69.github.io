@@ -562,6 +562,19 @@ async function served() {
     const glue = await import(files.glue);
     console.log(`Horizon: module loaded in ${Math.round(performance.now() - started)} ms`);
     globalThis.horizon = glue; // horizon.horizon_status() and the like, from the console
+    // A closed tab says so at once: the relay would keep the last beat for its
+    // timeout, and the other device would show this one online for that long.
+    // `keepalive` lets the GET finish after the page is gone; the relay's HTTP
+    // parser takes GET only (`sendBeacon` sends POST). A page going into the
+    // back/forward cache is not closing, so it keeps its beat.
+    const offline = (event) => {
+        if (event.persisted) return;
+        try {
+            const url = glue.horizon_unload_url?.();
+            if (url) fetch(url, { method: "GET", keepalive: true, mode: "no-cors" });
+        } catch {}
+    };
+    addEventListener("pagehide", offline);
     // Runs the game's main, which only registers the game to start.
     await glue.default({ module_or_path: await wasm });
     console.log(`Horizon: wasm ready in ${Math.round(performance.now() - started)} ms`);
