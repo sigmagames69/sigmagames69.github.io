@@ -1,15 +1,15 @@
 import { horizon_http_get } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b';
-import { horizon_console, horizon_download, horizon_pick_file, horizon_picked_kind, horizon_pointer_lock, horizon_set_clipboard_text, horizon_take_paste } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=4a1e3af417eedcd3';
+import { horizon_console, horizon_download, horizon_pick_file, horizon_picked_kind, horizon_pointer_lock, horizon_set_clipboard_text, horizon_take_paste } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39';
 import { horizon_spawn_worker } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline2.js?v=fa820f866dcd4f8d';
 import { horizon_fetch_sync } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline3.js?v=8ccf4f5034f93f44';
 import * as import1 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline2.js?v=fa820f866dcd4f8d"
-import * as import2 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=4a1e3af417eedcd3"
-import * as import3 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=4a1e3af417eedcd3"
-import * as import4 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=4a1e3af417eedcd3"
+import * as import2 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
+import * as import3 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
+import * as import4 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
 import * as import5 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b"
 import * as import6 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b"
-import * as import7 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=4a1e3af417eedcd3"
-import * as import8 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=4a1e3af417eedcd3"
+import * as import7 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
+import * as import8 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
 
 
 /**
