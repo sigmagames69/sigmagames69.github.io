@@ -142,20 +142,11 @@ export function horizon_pointer_lock(want) {
         hooked = canvas;
         // Browsers refuse the lock asked with Escape (no user gesture), and for
         // a moment after Escape let it go: the game then waits for the next
-        // click or key. The click that takes the lock only takes the lock, so
-        // it doesn't swing a sword.
-        let swallowUp = false;
+        // click or key. That click also reaches the game, so the first press
+        // after a pause both takes the pointer and does what it would have.
         window.addEventListener("pointerdown", (e) => {
             if (wantLock && e.target === canvas && document.pointerLockElement !== canvas) {
                 lock(canvas);
-                swallowUp = true;
-                e.stopImmediatePropagation();
-            }
-        }, true);
-        window.addEventListener("pointerup", (e) => {
-            if (swallowUp) {
-                swallowUp = false;
-                e.stopImmediatePropagation();
             }
         }, true);
         window.addEventListener("keydown", (e) => {
