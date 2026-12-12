@@ -565,13 +565,16 @@ async function served() {
     // A closed tab says so at once: the relay would keep the last beat for its
     // timeout, and the other device would show this one online for that long.
     // `keepalive` lets the GET finish after the page is gone; the relay's HTTP
-    // parser takes GET only (`sendBeacon` sends POST). A page going into the
-    // back/forward cache is not closing, so it keeps its beat.
+    // parser takes GET only (`sendBeacon` sends POST). `cors` rather than
+    // `no-cors`: the page is cross-origin isolated (COEP `require-corp`), which
+    // drops an opaque cross-origin response; the relay answers with
+    // `Access-Control-Allow-Origin`, so this one is read and sent. A page going
+    // into the back/forward cache is not closing, so it keeps its beat.
     const offline = (event) => {
         if (event.persisted) return;
         try {
             const url = glue.horizon_unload_url?.();
-            if (url) fetch(url, { method: "GET", keepalive: true, mode: "no-cors" });
+            if (url) fetch(url, { method: "GET", keepalive: true, mode: "cors" }).catch(() => {});
         } catch {}
     };
     addEventListener("pagehide", offline);
