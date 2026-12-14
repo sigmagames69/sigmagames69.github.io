@@ -261,3 +261,15 @@ export function horizon_set_clipboard_text(text) {
         navigator.clipboard.writeText(text).catch(() => {});
     } catch (e) {}
 }
+// The game stops asking for frames while the page is hidden, so a background
+// tab uses no GPU at all.
+export function horizon_page_hidden() {
+    return typeof document !== "undefined" && document.visibilityState === "hidden";
+}
+// Browsers cap `deviceMemory` at 8 GB; it is the nearest power of two below the
+// machine's RAM. Without it, four threads or fewer is the next best sign.
+export function horizon_low_memory() {
+    const gb = navigator.deviceMemory;
+    if (typeof gb === "number" && gb > 0) return gb <= 4;
+    return (navigator.hardwareConcurrency || 8) <= 4;
+}

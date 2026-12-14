@@ -1,15 +1,17 @@
 import { horizon_http_get } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b';
-import { horizon_console, horizon_download, horizon_pick_file, horizon_picked_kind, horizon_pointer_lock, horizon_set_clipboard_text, horizon_take_paste } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39';
+import { horizon_console, horizon_download, horizon_pick_file, horizon_picked_kind, horizon_pointer_lock, horizon_set_clipboard_text, horizon_take_paste } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b';
 import { horizon_spawn_worker } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline2.js?v=fa820f866dcd4f8d';
 import { horizon_fetch_sync } from './snippets/horizon-os-37ecb54e3a5aa2ab/inline3.js?v=8ccf4f5034f93f44';
 import * as import1 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline2.js?v=fa820f866dcd4f8d"
-import * as import2 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
-import * as import3 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
-import * as import4 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
-import * as import5 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b"
-import * as import6 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b"
-import * as import7 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
-import * as import8 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=281201c00388ab39"
+import * as import2 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
+import * as import3 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
+import * as import4 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
+import * as import5 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
+import * as import6 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
+import * as import7 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b"
+import * as import8 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js?v=c744c4b6bcccb59b"
+import * as import9 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
+import * as import10 from "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js?v=be31b6fd890d9c3b"
 
 
 /**
@@ -2310,10 +2312,12 @@ function __wbg_get_imports(memory) {
         "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import2,
         "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import3,
         "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import4,
-        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js": import5,
-        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js": import6,
-        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import7,
-        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import8,
+        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import5,
+        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import6,
+        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js": import7,
+        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline0.js": import8,
+        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import9,
+        "./snippets/horizon-os-37ecb54e3a5aa2ab/inline1.js": import10,
     };
 }
 
