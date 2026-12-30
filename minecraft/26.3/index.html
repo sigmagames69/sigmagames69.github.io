@@ -235,6 +235,38 @@
     #boot .ui, #boot .load, #boot .log li { animation: none; }
   }
 
+  /* A bright way across to the new client. Players who saved the 26.3 page
+     would not know 26.4 exists, so this stays above the boot screen and the
+     game on every screen. */
+  #to-new {
+    position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+    z-index: 6; display: inline-flex; align-items: center; gap: 9px;
+    padding: 11px 17px; border-radius: 10px;
+    border: 2px solid #fff3d4;
+    background: linear-gradient(180deg, #ffd98a, #f2a43a);
+    color: #1a1206; text-decoration: none;
+    font: 700 16px/1.2 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .6), 0 0 0 3px rgba(242, 164, 58, .28);
+    cursor: pointer; pointer-events: auto;
+  }
+  #to-new:hover, #to-new:focus-visible {
+    background: linear-gradient(180deg, #ffe7b3, #ffb54d);
+    outline: none; transform: translateY(-1px);
+  }
+  #to-new .badge {
+    padding: 3px 6px; border-radius: 4px; background: #1a1206; color: #ffd98a;
+    font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  }
+  #to-new .arrow { font-size: 18px; line-height: 1; }
+  #to-new .short { display: none; }
+  @media (max-width: 560px) {
+    #to-new { top: max(12px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); padding: 7px 10px; gap: 6px; font-size: 13px; white-space: nowrap; border-radius: 8px; }
+    #to-new .badge { padding: 2px 5px; font-size: 9px; }
+    #to-new .arrow { font-size: 15px; }
+    #to-new .long { display: none; }
+    #to-new .short { display: inline; }
+  }
+
   #notice {
     position: fixed; top: 0; left: 0; right: 0; z-index: 4; display: flex; gap: 10px;
     align-items: flex-start; padding: 8px 12px; background: rgba(90, 45, 12, .95);
@@ -251,6 +283,12 @@
 </head>
 <body>
 <div id="notice" hidden></div>
+<a id="to-new" href="../26.4/" title="Open the new Horizon 26.4.1 client">
+  <span class="badge">New</span>
+  <span class="long">Play Horizon 26.4.1</span>
+  <span class="short">26.4.1</span>
+  <span class="arrow" aria-hidden="true">→</span>
+</a>
 <div id="boot">
   <div class="scene" aria-hidden="true">
     <svg class="art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" focusable="false">
