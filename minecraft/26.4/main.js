@@ -579,7 +579,11 @@ async function served() {
     };
     addEventListener("pagehide", offline);
     // Runs the game's main, which only registers the game to start.
-    await glue.default({ module_or_path: await wasm });
+    const instance = await glue.default({ module_or_path: await wasm });
+    // The page's thread may not wait in wasm: the module's `memory.atomic.wait32`
+    // guard spins there instead of trapping. Workers keep the flag at 0.
+    if (instance?.horizon_page_thread) instance.horizon_page_thread.value = 1;
+    else console.warn("Horizon: the module has no page-thread guard");
     console.log(`Horizon: wasm ready in ${Math.round(performance.now() - started)} ms`);
     const resources = new Uint8Array(await tar);
     console.log(`Horizon: resources unpacked in ${Math.round(performance.now() - started)} ms`);
